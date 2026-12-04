@@ -1,0 +1,3447 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyMate – Teman Belajar Pintar</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- PDF.js & Mammoth.js for client-side PDF/DOCX extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            pastelBlue: {
+              50: '#F0F9FF',
+              100: '#E0F2FE',
+              200: '#BAE6FD',
+              300: '#7DD3FC',
+              400: '#38BDF8',
+              500: '#0284C7',
+            },
+            softPurple: {
+              50: '#FAF5FF',
+              100: '#F3E8FF',
+              200: '#E9D5FF',
+              300: '#D8B4FE',
+              400: '#C084FC',
+              500: '#A855F7',
+              600: '#7E22CE',
+            },
+            slateInk: {
+              900: '#0F172A',
+              700: '#334155',
+              600: '#475569',
+              500: '#64748B',
+              400: '#94A3B8',
+            }
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(2, 132, 199, 0.12), 0 4px 12px -4px rgba(168, 85, 247, 0.08)',
+            card: '0 4px 20px -4px rgba(15, 23, 42, 0.05), 0 1px 4px rgba(15, 23, 42, 0.03)',
+            elevated: '0 20px 40px -15px rgba(2, 132, 199, 0.18), 0 8px 20px -8px rgba(126, 34, 206, 0.12)'
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #E0F2FE 0%, #FFFFFF 52%, #FAF5FF 100%);
+      color: #0F172A;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Smooth tab & modal transitions */
+    .fade-in {
+      animation: fadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* 3D Flashcard Flip */
+    .perspective-1200 {
+      perspective: 1200px;
+    }
+
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      min-height: 290px;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .flashcard-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flashcard-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .flashcard-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-pastelBlue-200 selection:text-slateInk-900">
+
+  <!-- Global Error Guard Banner -->
+  <div id="runtimeErrorBanner" class="hidden fixed top-16 inset-x-0 z-[85] max-w-4xl mx-auto px-4 pt-2">
+    <div class="bg-rose-600 text-white rounded-2xl px-4 py-3 shadow-elevated flex items-center justify-between gap-3 text-xs sm:text-sm">
+      <span id="runtimeErrorMessage">Terjadi gangguan tampilan, pemulihan otomatis aktif.</span>
+      <button type="button" onclick="recoverFromRuntimeError()" class="px-3 py-1 rounded-xl bg-white/20 hover:bg-white/30 font-semibold shrink-0 cursor-pointer">
+        Pulihkan
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Auth / Profile Modal -->
+  <div id="authModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-elevated border border-pastelBlue-200 fade-in">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-pastelBlue-500 to-softPurple-600 flex items-center justify-center text-white shadow-sm">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 id="authModalTitle" class="font-display font-bold text-lg text-slateInk-900">Masuk ke StudyMate</h3>
+            <p class="text-xs text-slateInk-500">Simpan progres, catatan, & materi secara persisten</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeAuthModal()" class="p-2 rounded-xl text-slateInk-400 hover:text-slateInk-700 hover:bg-slate-100 transition cursor-pointer" aria-label="Tutup modal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Mode Switcher: Login vs Register -->
+      <div class="grid grid-cols-2 gap-1.5 bg-pastelBlue-100/80 p-1 rounded-2xl mb-5 border border-pastelBlue-200">
+        <button type="button" id="tabLoginBtn" onclick="switchAuthMode('login')" class="py-2 text-xs font-semibold rounded-xl bg-white text-slateInk-900 shadow-xs transition cursor-pointer">
+          Masuk Akun
+        </button>
+        <button type="button" id="tabRegisterBtn" onclick="switchAuthMode('register')" class="py-2 text-xs font-semibold rounded-xl text-slateInk-600 hover:text-slateInk-900 transition cursor-pointer">
+          Daftar Baru
+        </button>
+      </div>
+
+      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div id="registerNameField" class="hidden">
+          <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Nama Lengkap</label>
+          <input id="authNameInput" type="text" placeholder="Contoh: Nadia Kusuma" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500 focus:ring-2 focus:ring-pastelBlue-200 transition" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Email Siswa / Pengajar</label>
+          <input id="authEmailInput" type="email" required placeholder="nadia@studymate.id" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500 focus:ring-2 focus:ring-pastelBlue-200 transition" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Password</label>
+          <input id="authPasswordInput" type="password" required placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500 focus:ring-2 focus:ring-pastelBlue-200 transition" />
+        </div>
+
+        <div id="registerRoleField" class="hidden">
+          <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Peran Akun</label>
+          <select id="authRoleInput" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500 bg-white">
+            <option value="student">Siswa (Akses Belajar Penuh)</option>
+            <option value="admin">Admin / Guru (Akses Kelola Materi & Bank Soal)</option>
+          </select>
+        </div>
+
+        <div class="bg-softPurple-50 border border-softPurple-200 rounded-2xl p-3 text-xs text-slateInk-600 space-y-1">
+          <p class="font-semibold text-softPurple-600">Akun Demo Siap Pakai:</p>
+          <p>• Siswa: <span class="font-mono text-slateInk-700">nadia@studymate.id</span> / <span class="font-mono text-slateInk-700">belajar123</span></p>
+          <p>• Admin: <span class="font-mono text-slateInk-700">admin@studymate.id</span> / <span class="font-mono text-slateInk-700">admin123</span></p>
+        </div>
+
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 hover:opacity-95 text-white font-semibold text-sm shadow-soft transition cursor-pointer">
+          <span id="authSubmitLabel">Masuk Sekarang</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-pastelBlue-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('dashboard')">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-pastelBlue-500 via-pastelBlue-400 to-softPurple-600 flex items-center justify-center text-white shadow-soft">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-display font-extrabold text-lg tracking-tight text-slateInk-900">StudyMate</span>
+              <span class="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-softPurple-100 text-softPurple-600">Teman Belajar Pintar</span>
+            </div>
+            <p class="text-[11px] text-slateInk-500 hidden md:block">Belajar Terstruktur, Interaktif & Menyenangkan</p>
+          </div>
+        </div>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden xl:flex items-center gap-1" id="desktopNav"></nav>
+
+        <!-- Right User & Mobile Trigger -->
+        <div class="flex items-center gap-2.5">
+          <div id="userSessionBadge" class="flex items-center gap-2"></div>
+          <button type="button" onclick="toggleMobileMenu()" class="xl:hidden p-2.5 rounded-xl bg-pastelBlue-100 hover:bg-pastelBlue-200 text-slateInk-700 transition cursor-pointer" aria-label="Buka menu navigasi">
+            <svg id="mobileMenuIconOpen" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+            <svg id="mobileMenuIconClose" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile / Tablet Navigation Drawer -->
+      <div id="mobileNavMenu" class="xl:hidden hidden pb-4 pt-2 border-t border-pastelBlue-200 fade-in">
+        <div id="mobileNavLinks" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- ==========================================================
+         1. DASHBOARD UTAMA
+    ========================================================== -->
+    <section id="view-dashboard" class="space-y-6 fade-in">
+      <!-- Personal Greeting Banner -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-pastelBlue-100 via-white to-softPurple-100 border border-pastelBlue-200 p-6 sm:p-8 shadow-soft">
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div class="space-y-2 max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-pastelBlue-200 text-xs font-semibold text-pastelBlue-500 shadow-2xs">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Ruang Belajar Aktif • <span id="dashDateLabel"></span></span>
+            </div>
+            <h1 id="dashGreetingTitle" class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900 leading-tight">
+              Halo, Nadia! Siap menaklukkan materi hari ini?
+            </h1>
+            <p class="text-sm text-slateInk-600 leading-relaxed">
+              Materi unggahanmu <span class="font-semibold text-slateInk-900">Latihan Soal Bahasa Inggris (50 Soal + Teks Cerita)</span> sudah diolah lengkap dengan 5 teks bacaan, pembahasan, flashcard, dan paket soal cerita tambahan.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" onclick="navigateTo('materials')" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-sm font-semibold shadow-soft hover:opacity-95 transition flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+              </svg>
+              <span>Baca Teks & Materi</span>
+            </button>
+            <button type="button" onclick="navigateTo('practice')" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-pastelBlue-50 text-slateInk-800 border border-pastelBlue-200 text-sm font-semibold transition flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-softPurple-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              <span>Mulai Latihan Soal</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Key Metric Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        <div class="bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card hover:shadow-soft transition">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slateInk-500">Materi Dipelajari</span>
+            <div class="w-10 h-10 rounded-2xl bg-pastelBlue-100 text-pastelBlue-500 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+              </svg>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="statMaterialsCount" class="font-display font-extrabold text-3xl text-slateInk-900">0</span>
+            <span id="statMaterialsTotalLabel" class="text-xs text-slateInk-500">materi aktif</span>
+          </div>
+          <p class="text-xs text-emerald-600 font-medium mt-2">5 teks bacaan & soal lengkap</p>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card hover:shadow-soft transition">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slateInk-500">Latihan Selesai</span>
+            <div class="w-10 h-10 rounded-2xl bg-softPurple-100 text-softPurple-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+              </svg>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="statExercisesCount" class="font-display font-extrabold text-3xl text-slateInk-900">0</span>
+            <span class="text-xs text-slateInk-500">sesi latihan & ujian</span>
+          </div>
+          <p id="statAvgScoreLabel" class="text-xs text-softPurple-600 font-medium mt-2">Rata-rata nilai: 0%</p>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card hover:shadow-soft transition">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slateInk-500">Perkembangan Belajar</span>
+            <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+              </svg>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="statProgressPercent" class="font-display font-extrabold text-3xl text-slateInk-900">0%</span>
+            <span class="text-xs text-slateInk-500">penguasaan</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-2.5">
+            <div id="statProgressBar" class="h-full bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card hover:shadow-soft transition">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slateInk-500">Flashcard Paham</span>
+            <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+              </svg>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-2">
+            <span id="statFlashcardMastered" class="font-display font-extrabold text-3xl text-slateInk-900">0</span>
+            <span id="statFlashcardTotal" class="text-xs text-slateInk-500">/ 0 kartu</span>
+          </div>
+          <p class="text-xs text-slateInk-500 mt-2">Klik <span class="font-semibold text-pastelBlue-500">Flashcard</span> untuk menghafal</p>
+        </div>
+      </div>
+
+      <!-- Main Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+          <!-- Rekomendasi Materi -->
+          <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="font-display font-bold text-lg text-slateInk-900">Rekomendasi Materi Untukmu</h2>
+                <p class="text-xs text-slateInk-500">Disusun berdasarkan materi aktif & progres belajarmu</p>
+              </div>
+              <button type="button" onclick="navigateTo('materials')" class="text-xs font-semibold text-pastelBlue-500 hover:underline cursor-pointer">
+                Lihat Semua →
+              </button>
+            </div>
+            <div id="dashRecommendedList" class="space-y-3"></div>
+          </div>
+
+          <!-- Riwayat Pembelajaran Terakhir -->
+          <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="font-display font-bold text-lg text-slateInk-900">Riwayat Pembelajaran Terakhir</h2>
+                <p class="text-xs text-slateInk-500">Aktivitas real-time dari sesi baca, latihan, ujian, & catatan</p>
+              </div>
+              <button type="button" onclick="navigateTo('progress')" class="text-xs font-semibold text-softPurple-600 hover:underline cursor-pointer">
+                Analitik Lengkap →
+              </button>
+            </div>
+            <div id="dashRecentHistory" class="divide-y divide-slate-100"></div>
+          </div>
+        </div>
+
+        <div class="space-y-6">
+          <!-- Jadwal Belajar -->
+          <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="font-display font-bold text-lg text-slateInk-900">Jadwal Belajar</h2>
+                <p class="text-xs text-slateInk-500">Target sesi fokus harianmu</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-pastelBlue-100 text-pastelBlue-500 text-xs font-semibold">Minggu Ini</span>
+            </div>
+
+            <div id="dashScheduleList" class="space-y-3 mb-4"></div>
+
+            <form onsubmit="handleAddSchedule(event)" class="pt-3 border-t border-slate-100 space-y-2.5">
+              <p class="text-xs font-semibold text-slateInk-700">Tambah Jadwal Belajar</p>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="schedDayInput" type="text" required placeholder="Hari (mis. Sabtu)" class="px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+                <input id="schedTimeInput" type="text" required placeholder="Jam (mis. 09:00)" class="px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+              </div>
+              <div class="flex gap-2">
+                <input id="schedTopicInput" type="text" required placeholder="Topik / Bab belajar..." class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-400 text-white text-xs font-semibold transition cursor-pointer">
+                  +
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Ringkasan Aktivitas Belajar -->
+          <div class="bg-gradient-to-br from-pastelBlue-100/70 to-softPurple-100/70 rounded-3xl p-6 border border-pastelBlue-200">
+            <h3 class="font-display font-bold text-base text-slateInk-900 mb-3">Ringkasan Aktivitas Belajar</h3>
+            <div id="dashActivitySummary" class="space-y-2.5 text-xs text-slateInk-700"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         2. FITUR MATERI PEMBELAJARAN
+    ========================================================== -->
+    <section id="view-materials" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">Materi Pembelajaran Terstruktur</h1>
+          <p class="text-sm text-slateInk-600 mt-1">
+            Baca seluruh 5 teks bacaan lengkap, penjelasan sederhana, ringkasan, poin penting, contoh sehari-hari, istilah kunci, & kesimpulan bab, atau unggah file/materi baru.
+          </p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <select id="materialSubjectFilter" onchange="renderMaterialsView()" class="px-3.5 py-2.5 text-xs sm:text-sm font-medium rounded-2xl bg-white border border-pastelBlue-200 text-slateInk-800 focus:outline-none focus:border-pastelBlue-500">
+            <option value="ALL">Semua Mata Pelajaran</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 5 cols -->
+        <div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-5 h-fit">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display font-bold text-lg text-slateInk-900">Tambah / Unggah Materi</h2>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-pastelBlue-100 text-pastelBlue-500">Auto-Structuring</span>
+          </div>
+
+          <div id="fileDropzone" class="border-2 border-dashed border-pastelBlue-300 hover:border-softPurple-500 bg-pastelBlue-50/70 rounded-2xl p-4 text-center transition cursor-pointer" onclick="document.getElementById('materialFileInput').click()">
+            <input id="materialFileInput" type="file" accept=".pdf,.doc,.docx,.txt,.md" class="hidden" onchange="handleMaterialFileUpload(event)" />
+            <div class="w-10 h-10 mx-auto mb-2 rounded-2xl bg-white text-pastelBlue-500 flex items-center justify-center shadow-2xs">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+            </div>
+            <p class="text-xs font-semibold text-slateInk-800">Klik untuk unggah file PDF, DOC, DOCX, atau TXT</p>
+            <p id="uploadedFileStatus" class="text-[11px] text-slateInk-500 mt-1">Teks file akan diekstrak & diolah otomatis</p>
+          </div>
+
+          <form id="createMaterialForm" onsubmit="handleCreateMaterial(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slateInk-700 mb-1">Mata Pelajaran</label>
+              <input id="matSubjectInput" type="text" required list="subjectSuggestions" placeholder="Contoh: Bahasa Inggris" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+              <datalist id="subjectSuggestions"></datalist>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Bab / Topik</label>
+                <input id="matChapterInput" type="text" required placeholder="Contoh: Bab 1 – Texts & Grammar" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Judul Materi</label>
+                <input id="matTitleInput" type="text" required placeholder="Judul materi pelajaran" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slateInk-700">Isi Materi / Teks Sumber</label>
+                <span class="text-[11px] text-slateInk-400">Minimal 20 karakter</span>
+              </div>
+              <textarea id="matContentInput" rows="6" required placeholder="Tempelkan atau tulis isi materi pelajaran di sini, atau unggah file di atas..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500 leading-relaxed"></textarea>
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 hover:opacity-95 text-white text-sm font-semibold shadow-soft transition cursor-pointer">
+              Olah & Simpan Materi Terstruktur
+            </button>
+          </form>
+        </div>
+
+        <!-- Right 7 cols -->
+        <div class="lg:col-span-7 space-y-5">
+          <div id="materialsCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+          <div id="structuredMaterialReader" class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         3. FITUR AI TUTOR
+    ========================================================== -->
+    <section id="view-ai-tutor" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">AI Tutor Pribadi StudyMate</h1>
+          <p class="text-sm text-slateInk-600 mt-1">
+            Guru privat cerdas yang menjelaskan konsep sulit dengan bahasa sederhana, analogi sehari-hari, langkah bertahap, dan jawaban berbasis materi aktifmu.
+          </p>
+        </div>
+        <div class="w-full md:w-72">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slateInk-500 mb-1">Konteks Materi Aktif</label>
+          <select id="aiTutorMaterialSelect" onchange="handleAiContextChange()" class="w-full px-3.5 py-2 text-xs sm:text-sm font-medium rounded-2xl bg-white border border-pastelBlue-200 text-slateInk-800 focus:outline-none focus:border-pastelBlue-500"></select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card space-y-3">
+            <h2 class="font-display font-bold text-base text-slateInk-900">Aksi Cepat AI Tutor</h2>
+            <p class="text-xs text-slateInk-500">Pilih gaya penjelasan instan berdasarkan materi terpilih:</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+              <button type="button" onclick="triggerAiQuickAction('simple')" class="w-full px-4 py-3 rounded-2xl bg-pastelBlue-100/70 hover:bg-pastelBlue-100 border border-pastelBlue-200 text-left transition flex items-center gap-3 cursor-pointer">
+                <span class="w-8 h-8 rounded-xl bg-pastelBlue-500 text-white flex items-center justify-center shrink-0 text-xs font-bold">1</span>
+                <div>
+                  <div class="text-xs font-bold text-slateInk-900">Jelaskan Lebih Sederhana</div>
+                  <div class="text-[11px] text-slateInk-500">Bahasa ringan & bertahap</div>
+                </div>
+              </button>
+
+              <button type="button" onclick="triggerAiQuickAction('example')" class="w-full px-4 py-3 rounded-2xl bg-softPurple-100/70 hover:bg-softPurple-100 border border-softPurple-200 text-left transition flex items-center gap-3 cursor-pointer">
+                <span class="w-8 h-8 rounded-xl bg-softPurple-600 text-white flex items-center justify-center shrink-0 text-xs font-bold">2</span>
+                <div>
+                  <div class="text-xs font-bold text-slateInk-900">Berikan Contoh</div>
+                  <div class="text-[11px] text-slateInk-500">Analogi & contoh soal nyata</div>
+                </div>
+              </button>
+
+              <button type="button" onclick="triggerAiQuickAction('summary')" class="w-full px-4 py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left transition flex items-center gap-3 cursor-pointer">
+                <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 text-xs font-bold">3</span>
+                <div>
+                  <div class="text-xs font-bold text-slateInk-900">Buat Ringkasan</div>
+                  <div class="text-[11px] text-slateInk-500">Intisari poin penting bab</div>
+                </div>
+              </button>
+
+              <button type="button" onclick="focusAiQuestionInput()" class="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-left transition flex items-center gap-3 shadow-soft hover:opacity-95 cursor-pointer">
+                <span class="w-8 h-8 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0 text-xs font-bold">?</span>
+                <div>
+                  <div class="text-xs font-bold">Tanya AI Tutor</div>
+                  <div class="text-[11px] text-white/85">Tanyakan istilah, tenses, atau teks</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card space-y-2.5">
+            <h3 class="font-display font-bold text-sm text-slateInk-900">Contoh Pertanyaan Populer</h3>
+            <div class="space-y-2">
+              <button type="button" onclick="askSampleQuestion('Jelaskan perbedaan Simple Present Tense dan Simple Past Tense beserta contohnya!')" class="w-full text-left text-xs p-2.5 rounded-xl bg-pastelBlue-50/60 hover:bg-pastelBlue-100 text-slateInk-700 transition cursor-pointer">
+                "Jelaskan perbedaan Simple Present Tense dan Simple Past Tense beserta contohnya!"
+              </button>
+              <button type="button" onclick="askSampleQuestion('Bagaimana cara mengubah kalimat aktif menjadi Passive Voice di materi ini?')" class="w-full text-left text-xs p-2.5 rounded-xl bg-pastelBlue-50/60 hover:bg-pastelBlue-100 text-slateInk-700 transition cursor-pointer">
+                "Bagaimana cara mengubah kalimat aktif menjadi Passive Voice di materi ini?"
+              </button>
+              <button type="button" onclick="askSampleQuestion('Apa perbedaan penggunaan hope dan wish? Berikan contoh!')" class="w-full text-left text-xs p-2.5 rounded-xl bg-pastelBlue-50/60 hover:bg-pastelBlue-100 text-slateInk-700 transition cursor-pointer">
+                "Apa perbedaan penggunaan hope dan wish? Berikan contoh!"
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-3xl border border-pastelBlue-200/80 shadow-card flex flex-col h-[560px]">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-pastelBlue-500 to-softPurple-600 text-white flex items-center justify-center font-bold text-sm">
+                AI
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-sm text-slateInk-900">Sesi Bimbingan StudyMate AI</h3>
+                <p id="aiActiveContextBadge" class="text-[11px] text-pastelBlue-500 font-medium">Konteks: Latihan Soal Bahasa Inggris (50 Soal + Teks Cerita)</p>
+              </div>
+            </div>
+            <button type="button" onclick="clearAiChat()" class="text-xs text-slateInk-500 hover:text-rose-600 font-medium px-2.5 py-1 rounded-lg hover:bg-rose-50 transition cursor-pointer">
+              Bersihkan Chat
+            </button>
+          </div>
+
+          <div id="aiChatMessages" class="flex-1 overflow-y-auto p-5 space-y-4 bg-gradient-to-b from-pastelBlue-50/40 to-white"></div>
+
+          <form id="aiChatForm" onsubmit="handleAiChatSubmit(event)" class="p-4 border-t border-slate-100 bg-white rounded-b-3xl">
+            <div class="flex gap-2.5">
+              <input id="aiQuestionInput" type="text" required placeholder="Ketik pertanyaanmu tentang materi di sini..." class="flex-1 px-4 py-2.5 text-sm rounded-2xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500 focus:ring-2 focus:ring-pastelBlue-200 transition" />
+              <button type="submit" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-sm font-semibold shadow-soft hover:opacity-95 transition cursor-pointer">
+                Kirim
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         4. FITUR LATIHAN SOAL
+    ========================================================== -->
+    <section id="view-practice" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">Latihan Soal Interaktif</h1>
+          <p class="text-sm text-slateInk-600 mt-1">
+            Kerjakan 50 soal asli (40 PG + 10 Isian Singkat) maupun paket soal cerita tambahan (Reading Comprehension / Story Questions) dengan teks bacaan acuan, timer, navigasi nomor, & pembahasan lengkap.
+          </p>
+        </div>
+      </div>
+
+      <!-- Setup Configuration Panel -->
+      <div id="practiceSetupPanel" class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-5">
+        <h2 class="font-display font-bold text-lg text-slateInk-900">Pengaturan Sesi Latihan</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Sumber Materi</label>
+            <select id="practiceMaterialSelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500"></select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Paket / Kategori Soal</label>
+            <select id="practiceCategorySelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500">
+              <option value="ALL">Semua Soal (50 Soal + Cerita)</option>
+              <option value="ORIGINAL_50">50 Soal Asli (40 PG + 10 Isian)</option>
+              <option value="STORY_PACK">Paket Soal Cerita (Reading & Story)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Jumlah Soal</label>
+            <select id="practiceCountSelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500">
+              <option value="5">5 Soal</option>
+              <option value="10" selected>10 Soal</option>
+              <option value="15">15 Soal</option>
+              <option value="20">20 Soal</option>
+              <option value="65">Semua Soal (hingga 65)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Tingkat Kesulitan</label>
+            <select id="practiceDifficultySelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500">
+              <option value="Semua">Semua Tingkat</option>
+              <option value="Mudah">Mudah</option>
+              <option value="Sedang" selected>Sedang</option>
+              <option value="Sulit">Sulit</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Timer Latihan (Menit)</label>
+            <select id="practiceTimerSelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500">
+              <option value="0">Tanpa Batas Waktu</option>
+              <option value="5">5 Menit</option>
+              <option value="10" selected>10 Menit</option>
+              <option value="20">20 Menit</option>
+              <option value="90">90 Menit (Standar Ujian)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slateInk-600">
+            <span class="px-2.5 py-1 rounded-full bg-pastelBlue-100 text-pastelBlue-500 font-semibold">Pilihan Ganda A–E</span>
+            <span class="px-2.5 py-1 rounded-full bg-softPurple-100 text-softPurple-600 font-semibold">Soal Cerita (Story)</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">Isian Singkat</span>
+            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold">Benar / Salah & Menjodohkan</span>
+          </div>
+          <button type="button" onclick="startPracticeSession()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 hover:opacity-95 text-white text-sm font-semibold shadow-soft transition cursor-pointer">
+            Mulai Kerjakan Latihan →
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Practice Runner -->
+      <div id="practiceRunnerPanel" class="hidden grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-5">
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="practiceQBadge" class="px-3 py-1 rounded-full bg-pastelBlue-100 text-pastelBlue-500 text-xs font-bold">Soal 1</span>
+              <span id="practiceQTypeBadge" class="px-2.5 py-1 rounded-full bg-softPurple-100 text-softPurple-600 text-xs font-semibold">Pilihan Ganda</span>
+              <span id="practiceQDiffBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slateInk-600 text-xs font-medium">Sedang</span>
+            </div>
+            <div id="practiceTimerDisplay" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 font-mono text-xs font-bold">
+              --:--
+            </div>
+          </div>
+
+          <!-- Optional Reading Passage Box for Story / Text Questions -->
+          <div id="practicePassageBox" class="hidden p-4 rounded-2xl bg-pastelBlue-50/90 border border-pastelBlue-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="practicePassageTitle" class="text-xs font-bold uppercase tracking-wider text-pastelBlue-500">Teks Bacaan Acuan</span>
+              <button type="button" onclick="togglePassageCollapse('practicePassageContent', this)" class="text-[11px] font-semibold text-softPurple-600 hover:underline cursor-pointer">
+                Sembunyikan Teks
+              </button>
+            </div>
+            <p id="practicePassageContent" class="text-xs sm:text-sm text-slateInk-700 leading-relaxed whitespace-pre-line"></p>
+          </div>
+
+          <div id="practiceQuestionBody" class="space-y-4"></div>
+
+          <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+            <button type="button" id="practicePrevBtn" onclick="navigatePracticeQuestion(-1)" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slateInk-700 transition cursor-pointer">
+              ← Sebelumnya
+            </button>
+            <div class="flex items-center gap-2.5">
+              <button type="button" id="practiceNextBtn" onclick="navigatePracticeQuestion(1)" class="px-4 py-2 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-400 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+                Berikutnya →
+              </button>
+              <button type="button" onclick="finishPracticeSession()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-softPurple-600 to-pastelBlue-500 hover:opacity-95 text-white text-xs sm:text-sm font-semibold shadow-soft transition cursor-pointer">
+                Selesai & Nilai
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card space-y-4 h-fit">
+          <h3 class="font-display font-bold text-base text-slateInk-900">Navigasi Nomor Soal</h3>
+          <div class="flex items-center gap-4 text-[11px] text-slateInk-600">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-pastelBlue-500 inline-block"></span> Terjawab</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-100 border border-rose-300 inline-block"></span> Belum Dijawab</span>
+          </div>
+          <div id="practiceNumberGrid" class="grid grid-cols-5 gap-2"></div>
+          <p id="practiceUnansweredSummary" class="text-xs text-slateInk-500 pt-2 border-t border-slate-100"></p>
+        </div>
+      </div>
+
+      <!-- Practice Results & Explanations -->
+      <div id="practiceResultPanel" class="hidden bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-6"></div>
+    </section>
+
+    <!-- ==========================================================
+         5. FITUR FLASHCARD
+    ========================================================== -->
+    <section id="view-flashcards" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">Flashcard Interaktif</h1>
+          <p class="text-sm text-slateInk-600 mt-1">
+            Balik kartu untuk melihat penjelasan & jawaban. Tandai <span class="font-semibold text-emerald-600">Sudah Paham</span> atau <span class="font-semibold text-amber-600">Belum Paham</span> agar kartu yang belum dikuasai diulang otomatis.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="flashcardMaterialSelect" onchange="loadFlashcardDeck()" class="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-2xl bg-white border border-pastelBlue-200 text-slateInk-800 focus:outline-none focus:border-pastelBlue-500"></select>
+          <button type="button" onclick="toggleReviewUnmasteredOnly()" id="flashcardReviewModeBtn" class="px-3.5 py-2 rounded-2xl bg-softPurple-100 hover:bg-softPurple-200/80 border border-softPurple-200 text-softPurple-600 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            Ulangi Belum Paham: OFF
+          </button>
+        </div>
+      </div>
+
+      <div id="flashcardStage" class="max-w-2xl mx-auto space-y-5"></div>
+    </section>
+
+    <!-- ==========================================================
+         6. FITUR QUIZ DAN SIMULASI UJIAN
+    ========================================================== -->
+    <section id="view-exam" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">Quiz & Simulasi Ujian</h1>
+          <p class="text-sm text-slateInk-600 mt-1">
+            Mode simulasi ujian dengan soal acak (Pilihan Ganda, Soal Cerita, & Isian Singkat), timer hitung mundur, auto-save jawaban, dan analisis penguasaan per topik.
+          </p>
+        </div>
+      </div>
+
+      <div id="examLobbyPanel" class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Materi Ujian</label>
+            <select id="examMaterialSelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Paket Soal</label>
+            <select id="examCategorySelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500">
+              <option value="ALL" selected>Campuran (50 Soal + Cerita)</option>
+              <option value="ORIGINAL_50">50 Soal Asli</option>
+              <option value="STORY_PACK">Fokus Soal Cerita (Story)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Jumlah Soal Acak</label>
+            <select id="examCountSelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500">
+              <option value="10" selected>10 Soal Simulasi</option>
+              <option value="15">15 Soal Simulasi</option>
+              <option value="20">20 Soal Simulasi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-700 mb-1.5">Durasi Hitung Mundur</label>
+            <select id="examDurationSelect" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500">
+              <option value="5">5 Menit</option>
+              <option value="10" selected>10 Menit</option>
+              <option value="15">15 Menit</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button type="button" onclick="startExamSimulation()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-softPurple-600 to-pastelBlue-500 hover:opacity-95 text-white text-sm font-semibold shadow-soft transition cursor-pointer">
+            Mulai Simulasi Ujian
+          </button>
+        </div>
+      </div>
+
+      <div id="examRunnerPanel" class="hidden bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-softPurple-600">Simulasi Ujian Aktif</span>
+            <h2 id="examProgressText" class="font-display font-bold text-lg text-slateInk-900">Soal 1 dari 10</h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-emerald-600 font-medium bg-emerald-50 px-3 py-1 rounded-full">✓ Auto-Save Aktif</span>
+            <div id="examCountdownBadge" class="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 font-mono text-sm font-bold">10:00</div>
+          </div>
+        </div>
+
+        <div id="examPassageBox" class="hidden p-4 rounded-2xl bg-pastelBlue-50/90 border border-pastelBlue-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="examPassageTitle" class="text-xs font-bold uppercase tracking-wider text-pastelBlue-500">Teks Bacaan Acuan</span>
+            <button type="button" onclick="togglePassageCollapse('examPassageContent', this)" class="text-[11px] font-semibold text-softPurple-600 hover:underline cursor-pointer">
+              Sembunyikan Teks
+            </button>
+          </div>
+          <p id="examPassageContent" class="text-xs sm:text-sm text-slateInk-700 leading-relaxed whitespace-pre-line"></p>
+        </div>
+
+        <div id="examQuestionContainer" class="space-y-4"></div>
+
+        <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+          <button type="button" onclick="navigateExamQuestion(-1)" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slateInk-700 transition cursor-pointer">
+            ← Sebelumnya
+          </button>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="navigateExamQuestion(1)" class="px-4 py-2 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-400 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+              Berikutnya →
+            </button>
+            <button type="button" onclick="submitExamSimulation()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-xs sm:text-sm font-semibold shadow-soft transition cursor-pointer">
+              Kumpulkan Ujian
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="examResultPanel" class="hidden bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-6"></div>
+    </section>
+
+    <!-- ==========================================================
+         7. FITUR CATATAN BELAJAR
+    ========================================================== -->
+    <section id="view-notes" class="hidden space-y-6 fade-in">
+      <div>
+        <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">Catatan Belajar & Materi Favorit</h1>
+        <p class="text-sm text-slateInk-600 mt-1">
+          Buat catatan pribadi, simpan poin penting, tulis rangkuman mandiri, dan tandai materi favoritmu.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card">
+            <h2 id="noteFormTitle" class="font-display font-bold text-lg text-slateInk-900 mb-4">Buat Catatan Baru</h2>
+            <form id="noteForm" onsubmit="handleNoteSubmit(event)" class="space-y-3.5">
+              <input type="hidden" id="editingNoteId" />
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Judul Catatan</label>
+                <input id="noteTitleInput" type="text" required placeholder="Contoh: Rumus Passive Voice & Contoh" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Terkait Materi</label>
+                <select id="noteMaterialSelect" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-pastelBlue-500"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Poin Penting / Rangkuman Pribadi</label>
+                <textarea id="noteContentInput" rows="5" required placeholder="Tuliskan poin penting atau rangkuman versimu..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500"></textarea>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-sm font-semibold shadow-soft hover:opacity-95 transition cursor-pointer">
+                  Simpan Catatan
+                </button>
+                <button type="button" onclick="resetNoteForm()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slateInk-600 hover:bg-slate-50 transition cursor-pointer">
+                  Reset
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card">
+            <h3 class="font-display font-bold text-base text-slateInk-900 mb-3">Materi Favorit</h3>
+            <div id="favoriteMaterialsList" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7">
+          <div id="notesListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         8. FITUR PROGRESS BELAJAR
+    ========================================================== -->
+    <section id="view-progress" class="hidden space-y-6 fade-in">
+      <div>
+        <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">Analitik & Progress Belajar</h1>
+        <p class="text-sm text-slateInk-600 mt-1">
+          Pantau perkembangan nilai, rasio jawaban benar/salah, materi selesai, serta materi yang perlu diulang.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="font-display font-bold text-lg text-slateInk-900">Grafik Perkembangan Nilai Sesi</h2>
+              <p class="text-xs text-slateInk-500">Skor (%) dari latihan & simulasi ujian yang telah diselesaikan</p>
+            </div>
+            <span id="progressRightWrongBadge" class="px-3 py-1 rounded-full bg-pastelBlue-100 text-pastelBlue-500 text-xs font-bold">0 Benar • 0 Salah</span>
+          </div>
+          <div id="progressChartWrapper" class="w-full overflow-x-auto"></div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-5">
+          <div>
+            <h3 class="font-display font-bold text-base text-emerald-700 mb-2">✓ Materi Sudah Selesai</h3>
+            <div id="completedMaterialsList" class="space-y-2 text-xs"></div>
+          </div>
+          <div class="pt-4 border-t border-slate-100">
+            <h3 class="font-display font-bold text-base text-amber-700 mb-2">↻ Perlu Dipelajari Ulang</h3>
+            <div id="reviewMaterialsList" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card">
+        <h2 class="font-display font-bold text-lg text-slateInk-900 mb-4">Riwayat Aktivitas Lengkap</h2>
+        <div id="fullActivityLog" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         9. FITUR ADMIN DAN PENGELOLAAN MATERI
+    ========================================================== -->
+    <section id="view-admin" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-softPurple-100 text-softPurple-600 mb-1">
+            Panel Pengelola StudyMate
+          </span>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-slateInk-900">Admin & Pengelolaan Materi</h1>
+          <p class="text-sm text-slateInk-600 mt-1">
+            Kelola mata pelajaran, materi, file pembelajaran, bank soal, flashcard, serta pantau aktivitas pengguna.
+          </p>
+        </div>
+      </div>
+
+      <div id="adminAccessDenied" class="hidden bg-white rounded-3xl p-8 border border-amber-200 shadow-card text-center space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-xl">!</div>
+        <h2 class="font-display font-bold text-xl text-slateInk-900">Akses Terbatas Khusus Admin</h2>
+        <p class="text-sm text-slateInk-600 max-w-md mx-auto">
+          Akun Anda saat ini berstatus <span class="font-semibold">Siswa</span>. Masuk menggunakan akun Admin (<span class="font-mono text-xs">admin@studymate.id</span> / <span class="font-mono text-xs">admin123</span>) untuk mengelola bank soal, mata pelajaran, & data admin.
+        </p>
+        <button type="button" onclick="openAuthModal('login')" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-sm font-semibold shadow-soft cursor-pointer">
+          Masuk Sebagai Admin
+        </button>
+      </div>
+
+      <div id="adminConsolePanel" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-4">
+            <h2 class="font-display font-bold text-base text-slateInk-900">Tambah Mata Pelajaran</h2>
+            <form onsubmit="handleAdminAddSubject(event)" class="space-y-3">
+              <input id="adminSubjectNameInput" type="text" required placeholder="Nama mata pelajaran baru..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-pastelBlue-500" />
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-400 text-white text-xs font-semibold transition cursor-pointer">
+                + Tambah Mata Pelajaran
+              </button>
+            </form>
+            <div class="pt-3 border-t border-slate-100">
+              <p class="text-xs font-semibold text-slateInk-500 mb-2">Daftar Mata Pelajaran:</p>
+              <div id="adminSubjectsList" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-4">
+            <h2 class="font-display font-bold text-base text-slateInk-900">Tambah Soal Baru ke Bank Soal</h2>
+            <form onsubmit="handleAdminAddQuestion(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Materi Terkait</label>
+                <select id="adminQMaterialSelect" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Jenis & Kesulitan</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="adminQTypeSelect" class="px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white">
+                    <option value="mcq">Pilihan Ganda (A-E)</option>
+                    <option value="tf">Benar / Salah</option>
+                    <option value="short">Isian Singkat</option>
+                  </select>
+                  <select id="adminQDiffSelect" class="px-2.5 py-2 text-xs rounded-xl border border-slate-200 bg-white">
+                    <option value="Mudah">Mudah</option>
+                    <option value="Sedang" selected>Sedang</option>
+                    <option value="Sulit">Sulit</option>
+                  </select>
+                </div>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Pertanyaan Soal</label>
+                <input id="adminQPromptInput" type="text" required placeholder="Tulis pertanyaan soal..." class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Opsi (pisahkan koma untuk PG, mis: A. ..., B. ...)</label>
+                <input id="adminQOptionsInput" type="text" placeholder="A. Opsi 1, B. Opsi 2, C. Opsi 3, D. Opsi 4, E. Opsi 5" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Kunci Jawaban</label>
+                <input id="adminQAnswerInput" type="text" required placeholder="Contoh: C atau Benar atau is spoken" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-slateInk-700 mb-1">Pembahasan Singkat</label>
+                <input id="adminQExplanationInput" type="text" required placeholder="Jelaskan alasan jawaban benar..." class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200" />
+              </div>
+              <div class="sm:col-span-2 flex justify-end">
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-xs font-semibold shadow-soft cursor-pointer">
+                  Simpan ke Bank Soal
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 border border-pastelBlue-200/80 shadow-card space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display font-bold text-base text-slateInk-900">Kelola Materi & Flashcard</h2>
+            <span id="adminTotalQuestionsBadge" class="text-xs font-semibold text-pastelBlue-500"></span>
+          </div>
+          <div id="adminMaterialsTable" class="overflow-x-auto"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 0. SAFE DOM & GLOBAL ERROR RECOVERY
+    // =========================================================================
+    function byId(id) {
+      return document.getElementById(id) || null;
+    }
+
+    function setText(id, text) {
+      const el = byId(id);
+      if (el) el.textContent = text;
+    }
+
+    function setHtml(id, html) {
+      const el = byId(id);
+      if (el) el.innerHTML = html;
+    }
+
+    function showRuntimeError(msg) {
+      const banner = byId("runtimeErrorBanner");
+      setText("runtimeErrorMessage", msg || "Terjadi gangguan tampilan, klik Pulihkan untuk memuat ulang.");
+      if (banner) banner.classList.remove("hidden");
+    }
+
+    function recoverFromRuntimeError() {
+      const banner = byId("runtimeErrorBanner");
+      if (banner) banner.classList.add("hidden");
+      try {
+        appState = normalizeState(appState || getDefaultState());
+        saveState(appState);
+        refreshAllViews();
+        showToast("Tampilan berhasil dipulihkan.", "success");
+      } catch {
+        localStorage.removeItem(STORAGE_KEY);
+        appState = getDefaultState();
+        saveState(appState);
+        refreshAllViews();
+      }
+    }
+
+    window.addEventListener("error", (ev) => {
+      console.error("Global error:", ev.error || ev.message);
+      showRuntimeError("Terdeteksi error skrip: " + (ev.message || "kesalahan tak terduga"));
+    });
+
+    window.addEventListener("unhandledrejection", (ev) => {
+      console.error("Unhandled promise rejection:", ev.reason);
+    });
+
+    // =========================================================================
+    // 1. PERSISTENT STORAGE & COMPLETE ENGLISH 50 + STORY PACK DATA
+    // =========================================================================
+    const STORAGE_KEY = 'studymate_v2_state';
+
+    if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    function getReadingPassages() {
+      return [
+        {
+          id: "passage-1",
+          tag: "Descriptive Text (Soal 1–4)",
+          title: "Bromo Tengger Semeru National Park",
+          text:
+            "Bromo Tengger Semeru National Park is one of the most breathtaking natural destinations in East Java, Indonesia. Located in a massive volcanic caldera called the Tengger Caldera, this park is famous for its surreal landscape, including a vast sea of fine volcanic sand and Mount Bromo, an active volcano standing at 2,329 meters above sea level.\n\n" +
+            "Every morning, hundreds of tourists gather at Mount Penanjakan viewpoint before dawn to witness the golden sunrise illuminating the misty caldera. The air is freezing cold, often dropping below 10 degrees Celsius, so visitors wear thick jackets, scarves, and gloves. Aside from its natural beauty, the area is home to the Tenggerese people, who maintain unique ancient Hindu traditions, such as the annual Yadnya Kasada festival."
+        },
+        {
+          id: "passage-2",
+          tag: "Procedure Text (Soal 5–8)",
+          title: "How to Make a Simple Honey Lemon Tea",
+          text:
+            "Ingredients: 1 tea bag, 200 ml hot water, 1 tablespoon of pure honey, 2 slices of fresh lemon.\n" +
+            "Steps:\n" +
+            "1. Boil 200 ml of water until it reaches a rolling boil.\n" +
+            "2. Place the tea bag into a clean mug and pour the hot water over it.\n" +
+            "3. Let the tea steep for 3 to 5 minutes until the water turns rich amber, then remove the tea bag.\n" +
+            "4. Squeeze the juice from one lemon slice into the tea and stir gently.\n" +
+            "5. Add one tablespoon of pure honey and mix well until completely dissolved.\n" +
+            "6. Garnish with the remaining lemon slice on the rim of the mug and serve warm."
+        },
+        {
+          id: "passage-3",
+          tag: "Recount Text (Soal 9–12)",
+          title: "Two-Day Camping Trip in Coban Rondo, Malang",
+          text:
+            "Last month, my school held a two-day camping trip in Coban Rondo, Malang. It was my first time camping in the mountains, and I felt both nervous and excited. On Saturday morning, we arrived at the campsite and immediately worked together to set up our tents.\n\n" +
+            "In the afternoon, we joined a treasure hunt game in the pine forest. My team got lost for twenty minutes because we misread the compass, which made us panic at first. Fortunately, one of the teachers found us and guided us back to the main trail. At night, we sat around a warm bonfire, sang songs, and roasted corn. Even though we lost the game, it was an unforgettable experience."
+        },
+        {
+          id: "passage-4",
+          tag: "Narrative Text (Soal 13–16)",
+          title: "Raka and the Water Spirit",
+          text:
+            "Once upon a time, in a quiet village near a river, lived a poor woodcutter named Raka. One day, while cutting trees near the riverbank, his old iron axe slipped from his sweaty hands and fell into the deep water. Raka sat on a rock and wept, for that axe was his only way to earn a living.\n\n" +
+            "Suddenly, the water spirit appeared from the river holding a shining golden axe. 'Is this yours?' asked the spirit. Raka shook his head honestly and said, 'No, mine is just a simple iron axe.' The spirit dove back and brought up a silver axe, which Raka also refused. Finally, the spirit brought up the old iron axe. Raka smiled happily and thanked the spirit. Impressed by his honesty, the spirit rewarded Raka with all three axes."
+        },
+        {
+          id: "passage-5",
+          tag: "Announcement (Soal 17–19)",
+          title: "ANNOUNCEMENT – SMA Nusantara",
+          text:
+            "To: All Students of SMA Nusantara\n" +
+            "In celebration of National Education Day, the Student Council will hold an English Speech and Poster Design Competition on Friday, May 2nd, 2026, starting at 08:00 AM in the school auditorium.\n" +
+            "Each class must send at least one representative for each category. Registration is free and open until April 28th, 2026, via the Student Council room or our official website. Attractive trophies and cash prizes await the winners!\n" +
+            "For further information, please contact Dina (0812-3456-7890).\n" +
+            "Chairperson of Student Council"
+        }
+      ];
+    }
+
+    function getExtraStoryPassages() {
+      return [
+        {
+          id: "story-pack-1",
+          tag: "Paket Soal Cerita (Story 1 – Narrative)",
+          title: "The Clever Sparrow and the Grain Jar",
+          text:
+            "A small sparrow named Pip found a tall glass jar half-filled with tasty millet seeds on a sunny balcony. Pip wanted to reach the seeds at the bottom, but his beak was too short to touch them, and the jar was too heavy to tip over.\n\n" +
+            "Instead of giving up, Pip noticed small pebbles scattered near a flowerpot. One by one, he carried the pebbles in his beak and dropped them into the jar. Slowly, the water-like pile of seeds rose higher and higher until Pip could easily eat his fill before flying safely back to his nest."
+        },
+        {
+          id: "story-pack-2",
+          tag: "Paket Soal Cerita (Story 2 – Recount)",
+          title: "A Rainy Afternoon at the City Library",
+          text:
+            "Last Wednesday afternoon, heavy rain poured down right after dismissal bell rang. Tari and her classmate, Rafi, decided to wait at the city public library instead of riding their bicycles in the storm.\n\n" +
+            "While waiting for the rain to stop, Tari practiced English grammar exercises and borrowed a book on short stories, while Rafi worked on his science poster. After ninety minutes, the sky cleared into a soft pastel sunset, and both went home feeling productive and cheerful."
+        }
+      ];
+    }
+
+    function buildUploadedEnglishMaterial() {
+      const passages = getReadingPassages();
+      const storyPassages = getExtraStoryPassages();
+
+      const mcqItems = [
+        { q: "1. What is the main purpose of the text above?", opts: ["A. To tell a past holiday experience in Mount Bromo", "B. To explain how to climb Mount Bromo safely", "C. To describe the features and beauty of Bromo Tengger Semeru National Park", "D. To entertain readers with a legend about the Tenggerese people", "E. To announce the schedule of the Yadnya Kasada festival"], ans: "C", diff: "Mudah", topic: "Descriptive Text", passageId: "passage-1", exp: "Teks tersebut adalah Descriptive Text yang bertujuan menggambarkan ciri-ciri, lokasi, dan keindahan Bromo Tengger Semeru National Park." },
+        { q: "2. Why do visitors wear thick jackets, scarves, and gloves when visiting the viewpoint?", opts: ["A. Because the sea of sand is very dusty", "B. Because the temperature often drops below 10 degrees Celsius", "C. Because it is required by the Tenggerese traditional rules", "D. Because they have to hike for five hours in the rain", "E. Because the volcano erupts every morning"], ans: "B", diff: "Mudah", topic: "Descriptive Text", passageId: "passage-1", exp: "Pada paragraf ke-2 disebutkan suhu sering turun di bawah 10°C sehingga pengunjung mengenakan jaket tebal, syal, dan sarung tangan." },
+        { q: "3. '...witness the golden sunrise illuminating the misty caldera.' The underlined word 'illuminating' is closest in meaning to ....", opts: ["A. covering", "B. darkening", "C. lighting up", "D. hiding", "E. cooling down"], ans: "C", diff: "Mudah", topic: "Descriptive Text", passageId: "passage-1", exp: "'Illuminating' berarti menerangi/menyinari, sehingga paling tepat dengan 'lighting up'." },
+        { q: "4. Which tense is predominantly used in the text above?", opts: ["A. Simple Past Tense", "B. Present Perfect Tense", "C. Past Continuous Tense", "D. Simple Present Tense", "E. Future Perfect Tense"], ans: "D", diff: "Mudah", topic: "Descriptive Text", passageId: "passage-1", exp: "Descriptive Text dominan memakai Simple Present Tense (is, gather, wear, maintain) untuk fakta umum/keadaan saat ini." },
+        { q: "5. What should you do right after the water turns rich amber?", opts: ["A. Boil the water again", "B. Add one tablespoon of pure honey", "C. Remove the tea bag from the mug", "D. Garnish the rim with a lemon slice", "E. Pour cold water into the mug"], ans: "C", diff: "Mudah", topic: "Procedure Text", passageId: "passage-2", exp: "Langkah ke-3 menyatakan setelah teh diseduh 3–5 menit hingga berwarna rich amber, angkat/keluarkan kantong teh (remove the tea bag)." },
+        { q: "6. How long should the tea bag be steeped in hot water?", opts: ["A. 1 to 2 minutes", "B. 3 to 5 minutes", "C. 5 to 10 minutes", "D. Until the water becomes cold", "E. Exactly 15 minutes"], ans: "B", diff: "Mudah", topic: "Procedure Text", passageId: "passage-2", exp: "Langkah ke-3 menyebutkan waktu perendaman (steep) adalah 3 hingga 5 menit." },
+        { q: "7. '...mix well until completely dissolved.' What does the word 'dissolved' mean in this step?", opts: ["A. Frozen into ice", "B. Melted and mixed evenly into the liquid", "C. Separated from the water", "D. Boiled until evaporated", "E. Cut into small pieces"], ans: "B", diff: "Sedang", topic: "Procedure Text", passageId: "passage-2", exp: "'Dissolved' berarti larut dan tercampur rata ke dalam cairan (madu larut dalam air teh hangat)." },
+        { q: "8. The verbs 'Boil', 'Place', 'Let', 'Squeeze', and 'Add' at the beginning of each step are examples of ....", opts: ["A. Past participles", "B. Modal auxiliaries", "C. Imperative verbs", "D. Conjunctions", "E. Passive verbs"], ans: "C", diff: "Sedang", topic: "Procedure Text", passageId: "passage-2", exp: "Kata kerja dasar di awal kalimat instruksi/perintah pada Procedure Text disebut Imperative Verbs." },
+        { q: "9. What happened to the writer's team during the treasure hunt game?", opts: ["A. They won the first prize easily", "B. They forgot to bring their tents", "C. They got lost because they misread the compass", "D. They fell asleep near the bonfire", "E. They refused to follow the teacher's instructions"], ans: "C", diff: "Mudah", topic: "Recount Text", passageId: "passage-3", exp: "Paragraf ke-2 menjelaskan tim tersesat 20 menit karena salah membaca kompas (misread the compass)." },
+        { q: "10. Who helped the writer's team get back to the main trail?", opts: ["A. The local villagers", "B. Another student team", "C. One of the teachers", "D. The park ranger", "E. The bus driver"], ans: "C", diff: "Mudah", topic: "Recount Text", passageId: "passage-3", exp: "Satu orang guru menemukan mereka dan memandu kembali ke jalur utama (one of the teachers found us and guided us back)." },
+        { q: "11. What did the students do at night?", opts: ["A. Set up their tents", "B. Played treasure hunt in the dark", "C. Packed their bags to go home", "D. Sat around a bonfire, sang songs, and roasted corn", "E. Practiced using a compass"], ans: "D", diff: "Mudah", topic: "Recount Text", passageId: "passage-3", exp: "Pada malam hari mereka duduk mengelilingi api unggun, bernyanyi, dan membakar jagung." },
+        { q: "12. How did the writer feel about the camping trip overall?", opts: ["A. Disappointed and angry", "B. Bored and exhausted", "C. It was an unforgettable experience", "D. Regretful because they lost the game", "E. Scared to ever go outside again"], ans: "C", diff: "Mudah", topic: "Recount Text", passageId: "passage-3", exp: "Kalimat terakhir menyatakan perjalanan tersebut merupakan 'an unforgettable experience'." },
+        { q: "13. Why did Raka weep by the riverbank?", opts: ["A. He was injured by a falling tree", "B. His only iron axe fell into the deep river", "C. Someone stole his golden axe", "D. He could not find his way back to the village", "E. The water spirit scolded him"], ans: "B", diff: "Mudah", topic: "Narrative Text", passageId: "passage-4", exp: "Kapak besi satu-satunya yang ia pakai mencari nafkah terlepas dan jatuh ke sungai yang dalam." },
+        { q: "14. Why did the water spirit give Raka all three axes?", opts: ["A. Because Raka begged for them", "B. Because Raka helped clean the river", "C. Because the spirit was impressed by Raka's honesty", "D. Because Raka promised to share the gold", "E. Because the iron axe was broken"], ans: "C", diff: "Mudah", topic: "Narrative Text", passageId: "passage-4", exp: "Peri air terkesan pada kejujuran Raka yang jujur mengakui kapak besinya dan menolak kapak emas/perak." },
+        { q: "15. What is the moral value of the story?", opts: ["A. Hard work always makes you rich", "B. Never cut trees near a deep river", "C. Honesty brings unexpected rewards", "D. Gold is more valuable than iron", "E. Do not talk to strangers"], ans: "C", diff: "Sedang", topic: "Narrative Text", passageId: "passage-4", exp: "Pesan moral utama cerita ini adalah kejujuran membawa balasan/keberuntungan yang tak terduga." },
+        { q: "16. What is the generic structure of the first paragraph in the narrative text above?", opts: ["A. Resolution", "B. Re-orientation", "C. Orientation and Complication", "D. Coda", "E. Evaluation"], ans: "C", diff: "Sulit", topic: "Narrative Text", passageId: "passage-4", exp: "Paragraf 1 memuat perkenalan tokoh/latar (Orientation) sekaligus masalah kapak jatuh ke sungai (Complication)." },
+        { q: "17. What is the announcement mainly about?", opts: ["A. A holiday notice for National Education Day", "B. An English Speech and Poster Design Competition", "C. The election of a new Student Council Chairperson", "D. A mandatory flag ceremony in the auditorium", "E. A school trip registration"], ans: "B", diff: "Mudah", topic: "Announcement", passageId: "passage-5", exp: "Pengumuman ini menginformasikan lomba pidato bahasa Inggris dan desain poster memperingati Hari Pendidikan Nasional." },
+        { q: "18. When is the deadline for registering for the competition?", opts: ["A. May 2nd, 2026", "B. April 28th, 2026", "C. May 1st, 2026", "D. April 20th, 2026", "E. May 5th, 2026"], ans: "B", diff: "Mudah", topic: "Announcement", passageId: "passage-5", exp: "Pendaftaran dibuka hingga April 28th, 2026, sedangkan perlombaan diadakan pada May 2nd, 2026." },
+        { q: "19. Which statement is TRUE according to the announcement?", opts: ["A. Participants must pay a registration fee", "B. Only twelfth graders can join the competition", "C. Each class must send at least one representative per category", "D. The event will be held in the school library", "E. Winners will only receive certificates"], ans: "C", diff: "Sedang", topic: "Announcement", passageId: "passage-5", exp: "Setiap kelas wajib mengirim minimal satu perwakilan untuk tiap kategori; pendaftarannya gratis dan diadakan di auditorium." },
+        { q: "20. Rani: 'What do you think about our school's new policy on banning plastic bottles?' Bima: '_____. It will greatly reduce plastic waste in our environment.'", opts: ["A. I don't think so", "B. In my opinion, it is a brilliant idea", "C. I have no idea what you mean", "D. I completely disagree with you", "E. Please don't ask me"], ans: "B", diff: "Mudah", topic: "Expressions", exp: "Bima memberikan opini positif yang mendukung pengurangan sampah plastik: 'In my opinion, it is a brilliant idea'." },
+        { q: "21. Which of the following expressions is used for ASKING for an opinion?", opts: ["A. From my point of view, this book is amazing.", "B. I strongly believe that we should start early.", "C. How do you feel about the new library rules?", "D. Personally, I prefer studying in the morning.", "E. As far as I'm concerned, it is too expensive."], ans: "C", diff: "Sedang", topic: "Expressions", exp: "'How do you feel about...?' adalah ungkapan meminta pendapat (asking for opinion)." },
+        { q: "22. Teacher: 'Do you think online learning is as effective as face-to-face learning?' Student: '_____, face-to-face learning allows better interaction between teachers and students.'", opts: ["A. What is your view", "B. Do you agree", "C. If you ask me", "D. How about you", "E. What do you reckon"], ans: "C", diff: "Sedang", topic: "Expressions", exp: "'If you ask me' dipakai saat menyatakan pendapat pribadi setelah ditanya." },
+        { q: "23. Sinta has been studying very hard for the final exam tomorrow. Her mother says: 'I _____ you pass the exam with flying colors.'", opts: ["A. wish", "B. hope", "C. wished", "D. hoping", "E. congratulation"], ans: "B", diff: "Sedang", topic: "Expressions", exp: "'Hope' digunakan untuk harapan yang realistis dan mungkin terjadi di masa depan." },
+        { q: "24. I don't have wings, so I cannot fly. I wish I _____ a bird so I could fly around the world.", opts: ["A. am", "B. was", "C. were", "D. have been", "E. will be"], ans: "C", diff: "Sulit", topic: "Expressions", exp: "Pengandaian bertentangan dengan fakta saat ini setelah 'wish' menggunakan 'were'." },
+        { q: "25. Dika: 'Guess what! I won the national science olympiad gold medal yesterday!' Fajar: '_____! You truly deserve it after all your hard work.'", opts: ["A. I hope you get well soon", "B. Congratulations on your achievement", "C. I wish I could help you", "D. I disagree with your decision", "E. Better luck next time"], ans: "B", diff: "Mudah", topic: "Expressions", exp: "Ungkapan selamat atas pencapaian/prestasi adalah 'Congratulations on your achievement'." },
+        { q: "26. Maya: 'I think we should clean the classroom before going home.' Rizky: '_____. A clean classroom will make us comfortable tomorrow morning.'", opts: ["A. I couldn't agree more", "B. I'm afraid I disagree", "C. That's not true", "D. I don't think that's necessary", "E. Are you kidding me?"], ans: "A", diff: "Sedang", topic: "Expressions", exp: "'I couldn't agree more' berarti sangat setuju dengan pendapat lawan bicara." },
+        { q: "27. Look at the dark clouds in the sky. I _____ it doesn't rain during our outdoor graduation ceremony.", opts: ["A. wish", "B. hope", "C. wished", "D. had hoped", "E. wishes"], ans: "B", diff: "Mudah", topic: "Expressions", exp: "Menyatakan harapan yang mungkin terjadi menggunakan 'hope' (simple present)." },
+        { q: "28. My family and I _____ to Yogyakarta last semester and visited Borobudur Temple.", opts: ["A. go", "B. goes", "C. went", "D. have gone", "E. are going"], ans: "C", diff: "Mudah", topic: "Grammar", exp: "Keterangan waktu 'last semester' menandakan Simple Past Tense sehingga 'go' menjadi 'went'." },
+        { q: "29. She _____ in Surabaya since 2019, so she knows every corner of the city very well.", opts: ["A. lived", "B. lives", "C. has lived", "D. was living", "E. had lived"], ans: "C", diff: "Sedang", topic: "Grammar", exp: "Sejak 2019 hingga sekarang ('since 2019') menggunakan Present Perfect Tense: 'has lived'." },
+        { q: "30. _____ you _____ your English assignment yet? The deadline is in ten minutes.", opts: ["A. Did / finish", "B. Have / finished", "C. Do / finish", "D. Were / finishing", "E. Has / finished"], ans: "B", diff: "Sedang", topic: "Grammar", exp: "Kata 'yet' pada kalimat tanya subjek 'you' memakai Present Perfect: 'Have ... finished'." },
+        { q: "31. They _____ not _____ the basketball match yesterday because of the heavy storm.", opts: ["A. do / play", "B. have / played", "C. did / play", "D. did / played", "E. has / played"], ans: "C", diff: "Sedang", topic: "Grammar", exp: "Kalimat negatif Simple Past ('yesterday') menggunakan 'did not + Verb 1 (play)'." },
+        { q: "32. Active: 'The chef prepares delicious traditional dishes every day.' Passive: 'Delicious traditional dishes _____ by the chef every day.'", opts: ["A. is prepared", "B. are prepared", "C. were prepared", "D. have prepared", "E. are preparing"], ans: "B", diff: "Sedang", topic: "Grammar", exp: "Subjek pasif jamak 'Delicious traditional dishes' dalam Simple Present memakai 'are prepared'." },
+        { q: "33. The ancient letter _____ by an archaeologist in the cave two weeks ago.", opts: ["A. is discovered", "B. was discovered", "C. were discovered", "D. has discovered", "E. discovers"], ans: "B", diff: "Sedang", topic: "Grammar", exp: "Waktu lampau ('two weeks ago') + subjek tunggal 'The ancient letter' dalam pasif menjadi 'was discovered'." },
+        { q: "34. Active: 'Someone has stolen my bicycle from the parking lot.' Passive: 'My bicycle _____ from the parking lot.'", opts: ["A. has stolen", "B. was stolen", "C. has been stolen", "D. is stolen", "E. had stolen"], ans: "C", diff: "Sulit", topic: "Grammar", exp: "Passive dari Present Perfect ('has stolen') untuk subjek tunggal 'My bicycle' adalah 'has been stolen'." },
+        { q: "35. Tuti eats fried rice _____ Zuki eats fried rice too. (Combined: Tuti _____ Zuki eat fried rice.)", opts: ["A. but", "B. or", "C. and", "D. so", "E. because"], ans: "C", diff: "Mudah", topic: "Grammar", exp: "Konjungsi 'and' menghubungkan dua hal sejalan/setara." },
+        { q: "36. He studied very hard for the test, _____ he still found some questions quite difficult.", opts: ["A. and", "B. but", "C. so", "D. or", "E. for"], ans: "B", diff: "Mudah", topic: "Grammar", exp: "Konjungsi 'but' menunjukkan pertentangan/kontras." },
+        { q: "37. Mount Semeru (3,676 m) is _____ than Mount Bromo (2,329 m).", opts: ["A. high", "B. higher", "C. highest", "D. more high", "E. the highest"], ans: "B", diff: "Mudah", topic: "Grammar", exp: "Comparative degree untuk kata sifat 1 suku kata 'high' menjadi 'higher'." },
+        { q: "38. For many students, Physics is _____ than History because it involves complex formulas.", opts: ["A. difficulter", "B. more difficult", "C. most difficult", "D. the most difficult", "E. as difficult"], ans: "B", diff: "Mudah", topic: "Grammar", exp: "Comparative degree untuk 'difficult' (3 suku kata) memakai 'more difficult'." },
+        { q: "39. You look very pale and tired. You _____ take a rest and see a doctor.", opts: ["A. should", "B. mustn't", "C. cannot", "D. might not", "E. wouldn't"], ans: "A", diff: "Mudah", topic: "Grammar", exp: "'Should' menyatakan saran yang baik ('sebaiknya beristirahat')." },
+        { q: "40. Students _____ cheat during the examination if they want to be respected.", opts: ["A. should", "B. ought to", "C. should not", "D. had better", "E. could"], ans: "C", diff: "Mudah", topic: "Grammar", exp: "'Should not' menyatakan anjuran larangan agar tidak menyontek." }
+      ];
+
+      const shortItems = [
+        { q: "41. (Descriptive Text / Simple Present) Komodo dragon __________ (be) the largest living lizard on Earth, native to Indonesian islands.", ans: "is", diff: "Mudah", topic: "Grammar & Texts", exp: "Subjek tunggal 'Komodo dragon' dalam Simple Present Tense menggunakan to be 'is'." },
+        { q: "42. (Procedure Text / Imperative) __________ (Pour / Poured) the melted chocolate evenly over the cake and let it cool.", ans: "Pour", diff: "Mudah", topic: "Grammar & Texts", exp: "Kalimat perintah (Imperative) menggunakan Verb 1: 'Pour'." },
+        { q: "43. (Recount Text / Simple Past) Last weekend, we __________ (visit) our grandparents in Malang and stayed there for two days.", ans: "visited", diff: "Mudah", topic: "Grammar & Texts", exp: "Keterangan waktu 'Last weekend' memakai Simple Past Tense: 'visited'." },
+        { q: "44. (Narrative Text / Simple Past) Long ago, a clever mouse deer __________ (trick) the crocodiles so he could cross the river safely.", ans: "tricked", diff: "Mudah", topic: "Grammar & Texts", exp: "Cerita lampau ('Long ago') pada Narrative Text memakai Simple Past Tense: 'tricked'." },
+        { q: "45. (Hope vs. Wish) My best friend is sick in the hospital. I __________ (hope / wish) he recovers quickly.", ans: "hope", diff: "Sedang", topic: "Expressions", exp: "Harapan yang realistis di masa depan memakai 'hope'." },
+        { q: "46. (Present Perfect Tense) We __________ (already / finish) our group presentation, so we are ready to present it now.", ans: "have already finished", diff: "Sulit", topic: "Grammar", exp: "Present Perfect untuk subjek 'We': have + already + V3 ('have already finished')." },
+        { q: "47. (Passive Voice) English __________ (speak) by millions of people all over the world as an international language.", ans: "is spoken", diff: "Sedang", topic: "Grammar", exp: "Simple Present Passive subjek tunggal 'English': 'is spoken'." },
+        { q: "48. (Conjunction) She wanted to buy the novel, __________ (and / but) she didn't have enough money with her.", ans: "but", diff: "Mudah", topic: "Grammar", exp: "Menunjukkan pertentangan/kontras: 'but'." },
+        { q: "49. (Comparative Degree) Today's weather is much __________ (hot) than yesterday's weather.", ans: "hotter", diff: "Sedang", topic: "Grammar", exp: "Comparative degree untuk 'hot' menjadi 'hotter'." },
+        { q: "50. (Modal untuk Saran) If you have a toothache, you __________ (should / shouldn't) eat too many sweet candies.", ans: "shouldn't", diff: "Mudah", topic: "Grammar", exp: "Saran larangan mengonsumsi banyak permen manis saat sakit gigi: 'shouldn't' / 'should not'." }
+      ];
+
+      // Paket Soal Cerita Tambahan (Reading Comprehension / Story Questions)
+      const storyQuestions = [
+        {
+          id: "story-q-1",
+          pack: "STORY_PACK",
+          type: "mcq",
+          diff: "Mudah",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-1",
+          question: "Story 1 – Q1. Why couldn't Pip reach the millet seeds at first?",
+          options: ["A. The jar was covered with a tight lid", "B. His beak was too short and the jar was too heavy to tip over", "C. Another bird chased him away from the balcony", "D. The seeds were inside a locked box", "E. It started raining heavily on the balcony"],
+          answer: "B",
+          explanation: "Paragraf 1 menjelaskan paruh Pip terlalu pendek untuk menjangkau dasar toples dan toples terlalu berat untuk dijatuhkan."
+        },
+        {
+          id: "story-q-2",
+          pack: "STORY_PACK",
+          type: "mcq",
+          diff: "Mudah",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-1",
+          question: "Story 1 – Q2. How did Pip solve his problem?",
+          options: ["A. He broke the glass jar with a stone", "B. He asked the owner of the house for help", "C. He dropped small pebbles into the jar so the seeds rose higher", "D. He waited until the wind blew the jar over", "E. He flew away to find bread crumbs"],
+          answer: "C",
+          explanation: "Pip memasukkan kerikil kecil satu per satu ke dalam toples sehingga tumpukan biji naik ke atas dan mudah terjangkau."
+        },
+        {
+          id: "story-q-3",
+          pack: "STORY_PACK",
+          type: "mcq",
+          diff: "Sedang",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-1",
+          question: "Story 1 – Q3. What lesson can we learn from Pip's story?",
+          options: ["A. Giving up quickly saves energy", "B. Clever problem-solving and patience help overcome obstacles", "C. Glass jars are dangerous for small birds", "D. Never collect pebbles near flowerpots", "E. Flying at night is safer than in the morning"],
+          answer: "B",
+          explanation: "Cerita ini mengajarkan bahwa kecerdikan memecahkan masalah dan kesabaran membantu mengatasi hambatan."
+        },
+        {
+          id: "story-q-4",
+          pack: "STORY_PACK",
+          type: "short",
+          diff: "Mudah",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-1",
+          question: "Story 1 – Q4. Where did Pip find the small pebbles? (Answer in 1–3 words)",
+          answer: "near a flowerpot",
+          explanation: "Teks menyebutkan 'small pebbles scattered near a flowerpot'."
+        },
+        {
+          id: "story-q-5",
+          pack: "STORY_PACK",
+          type: "mcq",
+          diff: "Mudah",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-2",
+          question: "Story 2 – Q1. Why did Tari and Rafi stay at the city public library?",
+          options: ["A. Because the library was holding a book sale", "B. Because heavy rain poured down after school", "C. Because their bicycles were broken", "D. Because they had a group meeting with their teacher", "E. Because the school gate was locked"],
+          answer: "B",
+          explanation: "Hujan deras turun tepat setelah bel pulang sekolah sehingga mereka menunggu hujan reda di perpustakaan."
+        },
+        {
+          id: "story-q-6",
+          pack: "STORY_PACK",
+          type: "mcq",
+          diff: "Sedang",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-2",
+          question: "Story 2 – Q2. What did Tari do while waiting for the rain to stop?",
+          options: ["A. She slept on a bench", "B. She painted a science poster", "C. She practiced English grammar and borrowed a short story book", "D. She called her parents for two hours", "E. She played games on her phone"],
+          answer: "C",
+          explanation: "Paragraf 2 menyebutkan Tari berlatih grammar bahasa Inggris dan meminjam buku cerita pendek."
+        },
+        {
+          id: "story-q-7",
+          pack: "STORY_PACK",
+          type: "mcq",
+          diff: "Sedang",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-2",
+          question: "Story 2 – Q3. How long did they wait before the sky cleared?",
+          options: ["A. Thirty minutes", "B. Forty-five minutes", "C. Ninety minutes", "D. Two hours", "E. All night long"],
+          answer: "C",
+          explanation: "Kalimat terakhir menyatakan 'After ninety minutes, the sky cleared into a soft pastel sunset'."
+        },
+        {
+          id: "story-q-8",
+          pack: "STORY_PACK",
+          type: "short",
+          diff: "Mudah",
+          topic: "Soal Cerita (Story Comprehension)",
+          passageId: "story-pack-2",
+          question: "Story 2 – Q4. What did Rafi work on at the library? (Answer in 1–3 words)",
+          answer: "science poster",
+          explanation: "Rafi mengerjakan poster sains ('worked on his science poster')."
+        }
+      ];
+
+      const questions = [
+        ...mcqItems.map((item, idx) => ({
+          id: `eng-q-${idx + 1}`,
+          pack: "ORIGINAL_50",
+          type: "mcq",
+          diff: item.diff,
+          topic: item.topic,
+          passageId: item.passageId || null,
+          question: item.q,
+          options: item.opts,
+          answer: item.ans,
+          explanation: item.exp
+        })),
+        ...shortItems.map((item, idx) => ({
+          id: `eng-q-${41 + idx}`,
+          pack: "ORIGINAL_50",
+          type: "short",
+          diff: item.diff,
+          topic: item.topic,
+          passageId: null,
+          question: item.q,
+          answer: item.ans,
+          explanation: item.exp
+        })),
+        ...storyQuestions
+      ];
+
+      const flashcards = [
+        { id: "fc-1", front: "Apa tujuan utama Descriptive Text dan tense yang dominan digunakan?", back: "Mendeskripsikan ciri khas objek/tempat/orang tertentu secara spesifik dengan dominasi Simple Present Tense (contoh: Bromo Tengger Semeru National Park)." },
+        { id: "fc-2", front: "Apa ciri utama kalimat perintah (Imperative) pada Procedure Text?", back: "Diawali Verb 1 / kata kerja dasar tanpa subjek (contoh: Boil, Place, Squeeze, Add) untuk mengurutkan langkah." },
+        { id: "fc-3", front: "Apa perbedaan utama Recount Text dan Narrative Text?", back: "Recount menceritakan kembali pengalaman/kejadian nyata di masa lalu secara kronologis; Narrative berupa cerita fiksi/legenda dengan konflik (complication) dan pesan moral." },
+        { id: "fc-4", front: "Kapan memakai 'hope' dan kapan memakai 'wish'?", back: "'Hope' dipakai untuk harapan yang realistis/mungkin terjadi; 'wish' sering dipakai untuk pengandaian yang bertentangan dengan fakta (contoh: I wish I were...)." },
+        { id: "fc-5", front: "Bagaimana rumus dasar Passive Voice?", back: "Subject + to be (sesuai tense) + Past Participle (Verb 3) + (by agent). Contoh: 'is spoken', 'was discovered', 'has been stolen'." },
+        { id: "fc-6", front: "Kapan menggunakan Present Perfect Tense (have/has + V3)?", back: "Untuk peristiwa yang dimulai di masa lalu dan masih relevan/berlanjut hingga kini, atau dengan penanda seperti 'since' dan 'yet'." }
+      ];
+
+      return {
+        id: "mat-english-50",
+        subject: "Bahasa Inggris",
+        chapter: "Kisi-Kisi: Texts, Grammar, Expressions & Story Questions",
+        title: "Latihan Soal Bahasa Inggris (50 Soal + Teks Cerita)",
+        sourceType: "File Diunggah (Latihan_Soal_Bahasa_Inggris_50_Soal.docx)",
+        passages: [...passages, ...storyPassages],
+        simpleExplanation: "Materi ini mencakup 5 teks bacaan utama (Descriptive, Procedure, Recount, Narrative, Announcement), 2 paket teks cerita tambahan (Story Comprehension), ungkapan sehari-hari (pendapat, harapan/pengandaian, selamat, persetujuan), serta tata bahasa (Simple Present & Past, Present Perfect, Passive Voice, Conjunction, Comparative Degree, dan Modal).",
+        summary: "Memuat seluruh 5 teks bacaan lengkap, 40 soal Pilihan Ganda (A–E), 10 soal Isian Singkat, serta 8 soal cerita tambahan (Story Questions) lengkap dengan kunci jawaban dan pembahasan.",
+        keyPoints: [
+          "5 Teks Bacaan Lengkap: Bromo Tengger Semeru (Descriptive), Honey Lemon Tea (Procedure), Coban Rondo Camping (Recount), Raka & Water Spirit (Narrative), dan SMA Nusantara Announcement.",
+          "Paket Soal Cerita (Story Questions): Latihan pemahaman bacaan cerita narasi & recount tambahan dengan teks acuan yang tampil langsung saat mengerjakan soal.",
+          "Expressions: Bedakan 'hope' (harapan realistis) vs 'wish' (pengandaian), serta ungkapan meminta/memberi pendapat dan ucapan selamat.",
+          "Grammar Inti: Perhatikan penanda waktu tenses (last weekend, since 2019, yet), pola Passive (be + V3), konjungsi (and/but), comparative (-er / more ...), dan modal (should/shouldn't)."
+        ],
+        realLifeExample: "Membaca panduan menyeduh teh, memahami pengumuman lomba sekolah, berdiskusi menyampaikan pendapat dengan sopan, serta menyimpulkan cerita pendek dalam bahasa Inggris.",
+        keyTerms: [
+          { term: "Illuminating", meaning: "Menerangi atau menyinari (dekat dengan 'lighting up')." },
+          { term: "Dissolved", meaning: "Larut dan tercampur rata ke dalam cairan." },
+          { term: "Imperative Verb", meaning: "Kata kerja bentuk dasar (V1) yang digunakan untuk memberi instruksi/perintah." },
+          { term: "Passive Voice", meaning: "Kalimat pasif dengan pola be + V3 ketika fokus utama ada pada objek/tindakan yang dikenai." },
+          { term: "Hope vs. Wish", meaning: "'Hope' untuk harapan yang mungkin terwujud; 'wish' untuk harapan/pengandaian yang tidak sesuai fakta." }
+        ],
+        conclusion: "Dengan membaca teks cerita secara teliti, mengenali penanda waktu tata bahasa, dan berlatih soal cerita, kamu siap menghadapi berbagai tipe soal bahasa Inggris.",
+        questions,
+        flashcards
+      };
+    }
+
+    function getDefaultState() {
+      const englishMat = buildUploadedEnglishMaterial();
+      return {
+        currentUser: {
+          name: "Nadia Kusuma",
+          email: "nadia@studymate.id",
+          role: "student"
+        },
+        users: [
+          { name: "Nadia Kusuma", email: "nadia@studymate.id", passwordHash: "belajar123", role: "student" },
+          { name: "Budi Santoso (Admin)", email: "admin@studymate.id", passwordHash: "admin123", role: "admin" }
+        ],
+        subjects: ["Bahasa Inggris"],
+        materials: [englishMat],
+        activeMaterialId: englishMat.id,
+        favoriteMaterialIds: [englishMat.id],
+        completedMaterialIds: [],
+        flashcardMastery: {},
+        notes: [
+          {
+            id: "note-1",
+            title: "Rumus Cepat Passive Voice",
+            materialId: englishMat.id,
+            content: "Pola dasar: Subject + to be + Verb 3. Contoh: 'is spoken' (Present), 'was discovered' (Past), 'has been stolen' (Present Perfect).",
+            updatedAt: new Date().toISOString()
+          }
+        ],
+        schedule: [
+          { id: "sch-1", day: "Jumat", time: "19:30 WIB", topic: "5 Teks Bacaan & Soal 1–19 – Bahasa Inggris", done: false },
+          { id: "sch-2", day: "Sabtu", time: "09:00 WIB", topic: "Grammar, Expressions & Paket Soal Cerita", done: false },
+          { id: "sch-3", day: "Minggu", time: "16:00 WIB", topic: "Simulasi Ujian & Review Flashcard Belum Paham", done: false }
+        ],
+        sessionScores: [],
+        activities: [
+          {
+            id: "act-1",
+            type: "upload",
+            title: "Materi 'Latihan Soal Bahasa Inggris (50 Soal + Teks Cerita)' siap digunakan",
+            detail: "5 teks bacaan, 50 soal asli + 8 soal cerita & 6 flashcard aktif",
+            timestamp: new Date().toISOString()
+          }
+        ],
+        aiMessages: [
+          {
+            role: "assistant",
+            text: "Halo! Aku **AI Tutor StudyMate**. Aku siap membantumu memahami seluruh 5 teks bacaan, paket soal cerita (Story Questions), Tenses, Passive Voice, Conjunction, Comparative Degree, Modal, dan Expressions. Klik tombol aksi cepat di kiri atau ketik pertanyaanmu!"
+          }
+        ]
+      };
+    }
+
+    function normalizeState(rawObj) {
+      const fallback = getDefaultState();
+      if (!rawObj || typeof rawObj !== "object") return fallback;
+
+      const materials = Array.isArray(rawObj.materials) && rawObj.materials.length
+        ? rawObj.materials.map(m => ({
+            ...fallback.materials[0],
+            ...m,
+            passages: Array.isArray(m.passages) ? m.passages : (m.id === "mat-english-50" ? fallback.materials[0].passages : []),
+            keyPoints: Array.isArray(m.keyPoints) ? m.keyPoints : [],
+            keyTerms: Array.isArray(m.keyTerms) ? m.keyTerms : [],
+            questions: Array.isArray(m.questions) ? m.questions : [],
+            flashcards: Array.isArray(m.flashcards) ? m.flashcards : []
+          }))
+        : fallback.materials;
+
+      return {
+        currentUser: rawObj.currentUser !== undefined ? rawObj.currentUser : fallback.currentUser,
+        users: Array.isArray(rawObj.users) && rawObj.users.length ? rawObj.users : fallback.users,
+        subjects: Array.isArray(rawObj.subjects) && rawObj.subjects.length ? rawObj.subjects : fallback.subjects,
+        materials,
+        activeMaterialId: rawObj.activeMaterialId || materials[0].id,
+        favoriteMaterialIds: Array.isArray(rawObj.favoriteMaterialIds) ? rawObj.favoriteMaterialIds : [],
+        completedMaterialIds: Array.isArray(rawObj.completedMaterialIds) ? rawObj.completedMaterialIds : [],
+        flashcardMastery: rawObj.flashcardMastery && typeof rawObj.flashcardMastery === "object" ? rawObj.flashcardMastery : {},
+        notes: Array.isArray(rawObj.notes) ? rawObj.notes : fallback.notes,
+        schedule: Array.isArray(rawObj.schedule) ? rawObj.schedule : fallback.schedule,
+        sessionScores: Array.isArray(rawObj.sessionScores) ? rawObj.sessionScores : [],
+        activities: Array.isArray(rawObj.activities) ? rawObj.activities : fallback.activities,
+        aiMessages: Array.isArray(rawObj.aiMessages) && rawObj.aiMessages.length ? rawObj.aiMessages : fallback.aiMessages
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const initial = getDefaultState();
+          saveState(initial);
+          return initial;
+        }
+        const parsed = JSON.parse(raw);
+        const normalized = normalizeState(parsed);
+        saveState(normalized);
+        return normalized;
+      } catch (err) {
+        console.error("Gagal memuat state:", err);
+        const initial = getDefaultState();
+        saveState(initial);
+        return initial;
+      }
+    }
+
+    function saveState(stateObj) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
+      } catch (err) {
+        console.error("Gagal menyimpan state ke storage:", err);
+        showToast("Penyimpanan browser terbatas; data tetap berjalan di memori sesi.", "error");
+      }
+    }
+
+    let appState = loadState();
+
+    function logActivity(type, title, detail) {
+      try {
+        appState.activities.unshift({
+          id: "act-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          type,
+          title,
+          detail: detail || "",
+          timestamp: new Date().toISOString()
+        });
+        if (appState.activities.length > 40) {
+          appState.activities = appState.activities.slice(0, 40);
+        }
+        saveState(appState);
+      } catch (err) {
+        console.error("logActivity error:", err);
+      }
+    }
+
+    // =========================================================================
+    // 2. UI HELPERS: TOAST, NAVIGATION & AUTHENTICATION
+    // =========================================================================
+    function showToast(message, variant = "info") {
+      const container = byId("toastContainer");
+      if (!container) return;
+      const toast = document.createElement("div");
+      const styles = {
+        info: "bg-slateInk-900 text-white border-slate-700",
+        success: "bg-emerald-600 text-white border-emerald-500",
+        error: "bg-rose-600 text-white border-rose-500"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border text-xs sm:text-sm font-medium shadow-elevated fade-in ${styles[variant] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(6px)";
+        toast.style.transition = "all 0.25s ease";
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    const NAV_ITEMS = [
+      { id: "dashboard", label: "Dashboard" },
+      { id: "materials", label: "Materi" },
+      { id: "ai-tutor", label: "AI Tutor" },
+      { id: "practice", label: "Latihan Soal" },
+      { id: "flashcards", label: "Flashcard" },
+      { id: "exam", label: "Simulasi Ujian" },
+      { id: "notes", label: "Catatan" },
+      { id: "progress", label: "Progress" },
+      { id: "admin", label: "Admin" }
+    ];
+
+    let currentView = "dashboard";
+
+    function renderNavigation() {
+      const desktopNav = byId("desktopNav");
+      const mobileNavLinks = byId("mobileNavLinks");
+
+      if (desktopNav) {
+        desktopNav.innerHTML = NAV_ITEMS.map(item => {
+          const active = currentView === item.id;
+          return `
+            <button type="button" onclick="navigateTo('${item.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              active
+                ? "bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white shadow-2xs"
+                : "text-slateInk-600 hover:text-slateInk-900 hover:bg-pastelBlue-100/80"
+            }">
+              ${item.label}
+            </button>
+          `;
+        }).join("");
+      }
+
+      if (mobileNavLinks) {
+        mobileNavLinks.innerHTML = NAV_ITEMS.map(item => {
+          const active = currentView === item.id;
+          return `
+            <button type="button" onclick="navigateTo('${item.id}'); toggleMobileMenu(false);" class="px-3 py-2 rounded-xl text-xs font-semibold text-left transition cursor-pointer ${
+              active
+                ? "bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white"
+                : "bg-pastelBlue-100/70 text-slateInk-700 hover:bg-pastelBlue-100"
+            }">
+              ${item.label}
+            </button>
+          `;
+        }).join("");
+      }
+    }
+
+    function toggleMobileMenu(forceState) {
+      const menu = byId("mobileNavMenu");
+      const iconOpen = byId("mobileMenuIconOpen");
+      const iconClose = byId("mobileMenuIconClose");
+      if (!menu) return;
+      const shouldOpen = typeof forceState === "boolean" ? forceState : menu.classList.contains("hidden");
+
+      menu.classList.toggle("hidden", !shouldOpen);
+      if (iconOpen) iconOpen.classList.toggle("hidden", shouldOpen);
+      if (iconClose) iconClose.classList.toggle("hidden", !shouldOpen);
+    }
+
+    function navigateTo(viewId) {
+      const validIds = NAV_ITEMS.map(n => n.id);
+      currentView = validIds.includes(viewId) ? viewId : "dashboard";
+
+      document.querySelectorAll("main > section").forEach(sec => sec.classList.add("hidden"));
+      const target = byId("view-" + currentView);
+      if (target) {
+        target.classList.remove("hidden");
+        target.classList.remove("fade-in");
+        void target.offsetWidth;
+        target.classList.add("fade-in");
+      }
+
+      renderNavigation();
+      refreshAllViews();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderUserBadge() {
+      const badge = byId("userSessionBadge");
+      if (!badge) return;
+      const user = appState.currentUser;
+      if (user) {
+        const roleTag = user.role === "admin" ? "Admin" : "Siswa";
+        badge.innerHTML = `
+          <div class="hidden sm:flex flex-col items-end mr-1">
+            <span class="text-xs font-bold text-slateInk-900 leading-tight">${escapeHtml(user.name)}</span>
+            <span class="text-[10px] font-semibold text-softPurple-600">${roleTag}</span>
+          </div>
+          <button type="button" onclick="handleLogout()" class="px-3 py-1.5 rounded-xl bg-pastelBlue-100/80 hover:bg-rose-50 text-slateInk-700 hover:text-rose-600 text-xs font-semibold border border-pastelBlue-200 transition cursor-pointer">
+            Keluar
+          </button>
+        `;
+      } else {
+        badge.innerHTML = `
+          <button type="button" onclick="openAuthModal('login')" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white text-xs font-semibold shadow-soft hover:opacity-95 transition cursor-pointer">
+            Masuk / Daftar
+          </button>
+        `;
+      }
+    }
+
+    let authMode = "login";
+
+    function openAuthModal(mode = "login") {
+      authMode = mode;
+      switchAuthMode(mode);
+      const modal = byId("authModal");
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    }
+
+    function closeAuthModal() {
+      const modal = byId("authModal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      const isRegister = mode === "register";
+      setText("authModalTitle", isRegister ? "Daftar Akun StudyMate" : "Masuk ke StudyMate");
+      setText("authSubmitLabel", isRegister ? "Buat Akun & Masuk" : "Masuk Sekarang");
+
+      const nameField = byId("registerNameField");
+      const roleField = byId("registerRoleField");
+      if (nameField) nameField.classList.toggle("hidden", !isRegister);
+      if (roleField) roleField.classList.toggle("hidden", !isRegister);
+
+      const tabLogin = byId("tabLoginBtn");
+      const tabReg = byId("tabRegisterBtn");
+      if (tabLogin) {
+        tabLogin.className = isRegister
+          ? "py-2 text-xs font-semibold rounded-xl text-slateInk-600 hover:text-slateInk-900 transition cursor-pointer"
+          : "py-2 text-xs font-semibold rounded-xl bg-white text-slateInk-900 shadow-2xs transition cursor-pointer";
+      }
+      if (tabReg) {
+        tabReg.className = isRegister
+          ? "py-2 text-xs font-semibold rounded-xl bg-white text-slateInk-900 shadow-2xs transition cursor-pointer"
+          : "py-2 text-xs font-semibold rounded-xl text-slateInk-600 hover:text-slateInk-900 transition cursor-pointer";
+      }
+    }
+
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = (byId("authEmailInput")?.value || "").trim().toLowerCase();
+      const password = byId("authPasswordInput")?.value || "";
+
+      if (!email || password.length < 6) {
+        showToast("Masukkan email valid dan password minimal 6 karakter.", "error");
+        return;
+      }
+
+      if (authMode === "register") {
+        const name = (byId("authNameInput")?.value || "").trim();
+        const role = byId("authRoleInput")?.value || "student";
+        if (!name) {
+          showToast("Nama lengkap wajib diisi saat mendaftar.", "error");
+          return;
+        }
+        const exists = appState.users.some(u => (u.email || "").toLowerCase() === email);
+        if (exists) {
+          showToast("Email sudah terdaftar. Silakan masuk.", "error");
+          switchAuthMode("login");
+          return;
+        }
+        appState.users.push({ name, email, passwordHash: password, role });
+        appState.currentUser = { name, email, role };
+        logActivity("auth", `Registrasi akun baru: ${name}`, `Peran: ${role === "admin" ? "Admin" : "Siswa"}`);
+        saveState(appState);
+        closeAuthModal();
+        renderUserBadge();
+        refreshAllViews();
+        showToast(`Selamat datang di StudyMate, ${name}!`, "success");
+        return;
+      }
+
+      const found = appState.users.find(
+        u => (u.email || "").toLowerCase() === email && u.passwordHash === password
+      );
+      if (!found) {
+        showToast("Email atau password tidak sesuai. Coba akun demo yang tertera.", "error");
+        return;
+      }
+
+      appState.currentUser = { name: found.name, email: found.email, role: found.role };
+      logActivity("auth", `Login berhasil: ${found.name}`, `Masuk sebagai ${found.role === "admin" ? "Admin" : "Siswa"}`);
+      saveState(appState);
+      closeAuthModal();
+      renderUserBadge();
+      refreshAllViews();
+      showToast(`Halo kembali, ${found.name}!`, "success");
+    }
+
+    function handleLogout() {
+      appState.currentUser = null;
+      saveState(appState);
+      renderUserBadge();
+      refreshAllViews();
+      showToast("Anda telah keluar dari sesi akun.", "info");
+    }
+
+    // =========================================================================
+    // 3. DASHBOARD RENDERING & SCHEDULE
+    // =========================================================================
+    function computeLearningMetrics() {
+      const totalMaterials = appState.materials.length;
+      const completedCount = appState.completedMaterialIds.length;
+      const totalSessions = appState.sessionScores.length;
+
+      const avgScore = totalSessions
+        ? Math.round(appState.sessionScores.reduce((acc, s) => acc + (s.score || 0), 0) / totalSessions)
+        : 0;
+
+      const allFlashcards = appState.materials.flatMap(m => m.flashcards || []);
+      const masteredCards = allFlashcards.filter(fc => appState.flashcardMastery[fc.id] === "known").length;
+
+      const matCompletionPct = totalMaterials ? (completedCount / totalMaterials) * 40 : 0;
+      const fcMasteryPct = allFlashcards.length ? (masteredCards / allFlashcards.length) * 30 : 0;
+      const scoreWeightPct = (avgScore / 100) * 30;
+      const overallProgress = Math.min(100, Math.round(matCompletionPct + fcMasteryPct + scoreWeightPct));
+
+      return {
+        totalMaterials,
+        completedCount,
+        totalSessions,
+        avgScore,
+        masteredCards,
+        totalFlashcards: allFlashcards.length,
+        overallProgress
+      };
+    }
+
+    function renderDashboard() {
+      const userName = appState.currentUser?.name ? appState.currentUser.name.split(" ")[0] : "Teman Belajar";
+      setText("dashGreetingTitle", `Halo, ${userName}! Siap menaklukkan materi hari ini?`);
+      setText("dashDateLabel", new Date().toLocaleDateString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }));
+
+      const m = computeLearningMetrics();
+      setText("statMaterialsCount", String(m.totalMaterials));
+      setText("statMaterialsTotalLabel", `${m.completedCount} selesai dibaca`);
+      setText("statExercisesCount", String(m.totalSessions));
+      setText("statAvgScoreLabel", `Rata-rata nilai: ${m.avgScore}%`);
+      setText("statProgressPercent", `${m.overallProgress}%`);
+
+      const bar = byId("statProgressBar");
+      if (bar) bar.style.width = `${m.overallProgress}%`;
+
+      setText("statFlashcardMastered", String(m.masteredCards));
+      setText("statFlashcardTotal", `/ ${m.totalFlashcards} kartu`);
+
+      const recContainer = byId("dashRecommendedList");
+      if (recContainer) {
+        if (!appState.materials.length) {
+          recContainer.innerHTML = `<div class="p-4 rounded-2xl bg-pastelBlue-50 text-xs text-slateInk-600">Belum ada materi yang dimasukkan.</div>`;
+        } else {
+          recContainer.innerHTML = appState.materials.slice(0, 3).map(mat => {
+            const isDone = appState.completedMaterialIds.includes(mat.id);
+            const passageCount = (mat.passages || []).length;
+            return `
+              <div class="p-4 rounded-2xl border border-pastelBlue-200/80 hover:border-pastelBlue-400 bg-pastelBlue-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-pastelBlue-500 border border-pastelBlue-200">${escapeHtml(mat.subject)}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isDone ? "bg-emerald-100 text-emerald-700" : "bg-softPurple-100 text-softPurple-600"}">
+                      ${isDone ? "Sudah Dipelajari" : "Direkomendasikan"}
+                    </span>
+                  </div>
+                  <h3 class="font-display font-bold text-sm text-slateInk-900">${escapeHtml(mat.title)}</h3>
+                  <p class="text-xs text-slateInk-500">${escapeHtml(mat.chapter)} • ${mat.questions.length} soal • ${passageCount} teks bacaan</p>
+                </div>
+                <button type="button" onclick="openMaterialInReader('${mat.id}')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-pastelBlue-100 text-pastelBlue-500 border border-pastelBlue-200 text-xs font-semibold shrink-0 transition cursor-pointer">
+                  Pelajari →
+                </button>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      const histContainer = byId("dashRecentHistory");
+      if (histContainer) {
+        histContainer.innerHTML = appState.activities.length
+          ? appState.activities.slice(0, 5).map(act => `
+              <div class="py-3 flex items-start justify-between gap-3">
+                <div>
+                  <p class="text-xs sm:text-sm font-semibold text-slateInk-900">${escapeHtml(act.title)}</p>
+                  <p class="text-xs text-slateInk-500">${escapeHtml(act.detail || "")}</p>
+                </div>
+                <span class="text-[11px] text-slateInk-400 shrink-0">${formatTimeAgo(act.timestamp)}</span>
+              </div>
+            `).join("")
+          : `<p class="text-xs text-slateInk-500 py-3">Belum ada aktivitas terekam.</p>`;
+      }
+
+      const schedContainer = byId("dashScheduleList");
+      if (schedContainer) {
+        schedContainer.innerHTML = appState.schedule.map(item => `
+          <div class="p-3 rounded-2xl border ${item.done ? "bg-emerald-50/60 border-emerald-200" : "bg-pastelBlue-50/40 border-pastelBlue-200/60"} flex items-start justify-between gap-2.5">
+            <div class="flex items-start gap-2.5">
+              <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleScheduleDone('${item.id}')" class="mt-1 rounded border-slate-300 text-pastelBlue-500 focus:ring-pastelBlue-400 cursor-pointer" />
+              <div>
+                <p class="text-xs font-bold text-slateInk-800 ${item.done ? "line-through text-slateInk-400" : ""}">${escapeHtml(item.day)} • ${escapeHtml(item.time)}</p>
+                <p class="text-xs text-slateInk-600 ${item.done ? "line-through text-slateInk-400" : ""}">${escapeHtml(item.topic)}</p>
+              </div>
+            </div>
+            <button type="button" onclick="deleteScheduleItem('${item.id}')" class="text-slateInk-400 hover:text-rose-500 text-xs px-1 cursor-pointer" title="Hapus jadwal">✕</button>
+          </div>
+        `).join("");
+      }
+
+      const totalQ = appState.materials.reduce((s, x) => s + (x.questions?.length || 0), 0);
+      setHtml("dashActivitySummary", `
+        <div class="flex justify-between"><span>Total Catatan Pribadi</span><span class="font-bold">${appState.notes.length} catatan</span></div>
+        <div class="flex justify-between"><span>Materi Favorit</span><span class="font-bold">${appState.favoriteMaterialIds.length} materi</span></div>
+        <div class="flex justify-between"><span>Total Bank Soal Aktif</span><span class="font-bold">${totalQ} soal (50 asli + 8 cerita)</span></div>
+        <div class="flex justify-between"><span>Total Kartu Flashcard</span><span class="font-bold">${m.totalFlashcards} kartu</span></div>
+      `);
+    }
+
+    function handleAddSchedule(e) {
+      e.preventDefault();
+      const day = (byId("schedDayInput")?.value || "").trim();
+      const time = (byId("schedTimeInput")?.value || "").trim();
+      const topic = (byId("schedTopicInput")?.value || "").trim();
+      if (!day || !time || !topic) return;
+
+      appState.schedule.push({
+        id: "sch-" + Date.now(),
+        day,
+        time,
+        topic,
+        done: false
+      });
+      logActivity("schedule", `Jadwal belajar ditambahkan: ${topic}`, `${day}, ${time}`);
+      saveState(appState);
+      e.target.reset();
+      renderDashboard();
+      showToast("Jadwal belajar berhasil ditambahkan.", "success");
+    }
+
+    function toggleScheduleDone(id) {
+      const target = appState.schedule.find(s => s.id === id);
+      if (!target) return;
+      target.done = !target.done;
+      saveState(appState);
+      renderDashboard();
+    }
+
+    function deleteScheduleItem(id) {
+      appState.schedule = appState.schedule.filter(s => s.id !== id);
+      saveState(appState);
+      renderDashboard();
+      showToast("Jadwal dihapus.", "info");
+    }
+
+    // =========================================================================
+    // 4. STRUCTURED MATERIALS, 5 PASSAGES + STORY PASSAGES & FILE PARSER
+    // =========================================================================
+    async function handleMaterialFileUpload(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+
+      setText("uploadedFileStatus", `Membaca file: ${file.name}...`);
+
+      try {
+        let extractedText = "";
+        const lowerName = file.name.toLowerCase();
+
+        if (lowerName.endsWith(".pdf") && window.pdfjsLib && typeof pdfjsLib.getDocument === "function") {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const pagesText = [];
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            pagesText.push((content.items || []).map(item => item.str || "").join(" "));
+          }
+          extractedText = pagesText.join("\n\n").trim();
+        } else if ((lowerName.endsWith(".docx") || lowerName.endsWith(".doc")) && window.mammoth && typeof mammoth.extractRawText === "function") {
+          const arrayBuffer = await file.arrayBuffer();
+          const res = await mammoth.extractRawText({ arrayBuffer });
+          extractedText = (res?.value || "").trim();
+        } else {
+          extractedText = (await file.text()).trim();
+        }
+
+        if (!extractedText) {
+          extractedText = `Materi diunggah dari file ${file.name}. Silakan lengkapi atau sunting ringkasan isi materi di bawah sebelum disimpan.`;
+        }
+
+        const cleanTitle = file.name.replace(/\.(pdf|docx|doc|txt|md)$/i, "").replace(/[_-]+/g, " ");
+        const titleInput = byId("matTitleInput");
+        const contentInput = byId("matContentInput");
+
+        if (titleInput && !titleInput.value.trim()) {
+          titleInput.value = cleanTitle;
+        }
+        if (contentInput) {
+          contentInput.value = extractedText;
+          contentInput.dataset.sourceFile = file.name;
+        }
+        setText("uploadedFileStatus", `✓ Berhasil mengekstrak teks dari ${file.name} (${extractedText.length} karakter)`);
+        showToast(`File "${file.name}" berhasil dibaca!`, "success");
+      } catch (err) {
+        console.error("Error membaca file:", err);
+        setText("uploadedFileStatus", "Gagal membaca file otomatis. Anda tetap bisa menempelkan teks manual.");
+        showToast("Tidak dapat mengekstrak isi file tersebut. Coba salin teksnya secara manual.", "error");
+      }
+    }
+
+    function structureRawMaterial({ subject, chapter, title, rawText, sourceFile }) {
+      const sentences = rawText
+        .replace(/\s+/g, " ")
+        .split(/(?<=[.!?])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 12);
+
+      const firstTwo = sentences.slice(0, 2).join(" ") || rawText.slice(0, 220);
+      const summary = sentences.slice(0, 3).join(" ") || rawText.slice(0, 300);
+
+      const keyPoints = sentences.slice(0, 4).map(s =>
+        s.length > 140 ? s.slice(0, 137) + "..." : s
+      );
+      if (!keyPoints.length) {
+        keyPoints.push(`Memahami konsep utama dalam ${title} pada bab ${chapter}.`);
+      }
+
+      const words = rawText
+        .replace(/[^a-zA-Z0-9\s-]/g, " ")
+        .split(/\s+/)
+        .filter(w => w.length >= 6);
+      const uniqueTerms = [...new Set(words)].slice(0, 4);
+      const keyTerms = uniqueTerms.length
+        ? uniqueTerms.map(term => ({
+            term,
+            meaning: `Istilah penting dalam topik "${title}" yang perlu dipahami konteks penggunaannya.`
+          }))
+        : [{ term: title, meaning: `Konsep inti dalam ${chapter}.` }];
+
+      const idBase = "mat-" + Date.now();
+      const autoFlashcards = keyPoints.slice(0, 4).map((pt, idx) => ({
+        id: `${idBase}-fc-${idx + 1}`,
+        front: `Poin Penting #${idx + 1} (${title}): Jelaskan intinya!`,
+        back: pt
+      }));
+
+      const autoQuestions = keyPoints.slice(0, 3).map((pt, idx) => ({
+        id: `${idBase}-q-${idx + 1}`,
+        pack: "STORY_PACK",
+        type: "mcq",
+        diff: idx === 0 ? "Mudah" : "Sedang",
+        topic: chapter,
+        question: `Berdasarkan materi "${title}", pernyataan manakah yang tepat mengenai poin ini?`,
+        options: [
+          `A. ${pt}`,
+          "B. Tidak berkaitan dengan isi materi sama sekali",
+          "C. Bertolak belakang dengan seluruh isi bab",
+          "D. Hanya berlaku untuk mata pelajaran lain",
+          "E. Tidak memiliki hubungan dengan topik"
+        ],
+        answer: "A",
+        explanation: `Opsi A memuat poin penting langsung dari materi "${title}" (${chapter}).`
+      }));
+
+      return {
+        id: idBase,
+        subject,
+        chapter,
+        title,
+        sourceType: sourceFile ? `File Diunggah (${sourceFile})` : "Input Manual",
+        passages: [
+          {
+            id: `${idBase}-p-1`,
+            tag: "Teks Materi Diunggah",
+            title,
+            text: rawText
+          }
+        ],
+        simpleExplanation: `Secara sederhana, materi "${title}" pada ${chapter} membahas: ${firstTwo}. Pelajari langkah demi langkah agar mudah diingat saat latihan.`,
+        summary,
+        keyPoints,
+        realLifeExample: `Penerapan ${title} (${subject}) dapat ditemui ketika kamu menyelesaikan masalah sehari-hari yang berkaitan dengan ${chapter}.`,
+        keyTerms,
+        conclusion: `Kesimpulan dari ${chapter}: menguasai "${title}" membantu membangun pemahaman dasar yang kuat sebelum melanjutkan ke latihan dan ujian.`,
+        questions: autoQuestions,
+        flashcards: autoFlashcards
+      };
+    }
+
+    function handleCreateMaterial(e) {
+      e.preventDefault();
+      const subject = (byId("matSubjectInput")?.value || "").trim();
+      const chapter = (byId("matChapterInput")?.value || "").trim();
+      const title = (byId("matTitleInput")?.value || "").trim();
+      const contentEl = byId("matContentInput");
+      const rawText = (contentEl?.value || "").trim();
+      const sourceFile = contentEl?.dataset?.sourceFile || "";
+
+      if (!subject || !chapter || !title || rawText.length < 20) {
+        showToast("Lengkapi mata pelajaran, bab, judul, dan isi materi (minimal 20 karakter).", "error");
+        return;
+      }
+
+      if (!appState.subjects.includes(subject)) {
+        appState.subjects.push(subject);
+      }
+
+      const structured = structureRawMaterial({ subject, chapter, title, rawText, sourceFile });
+      appState.materials.unshift(structured);
+      appState.activeMaterialId = structured.id;
+
+      logActivity("material", `Materi baru ditambahkan: ${title}`, `${subject} • ${chapter}`);
+      saveState(appState);
+
+      e.target.reset();
+      if (contentEl && contentEl.dataset) {
+        delete contentEl.dataset.sourceFile;
+      }
+      setText("uploadedFileStatus", "Teks file akan diekstrak & diolah otomatis");
+
+      refreshAllViews();
+      showToast(`Materi "${title}" berhasil diolah menjadi modul terstruktur!`, "success");
+    }
+
+    function openMaterialInReader(matId) {
+      appState.activeMaterialId = matId;
+      saveState(appState);
+      navigateTo("materials");
+    }
+
+    function markMaterialCompleted(matId) {
+      if (!appState.completedMaterialIds.includes(matId)) {
+        appState.completedMaterialIds.push(matId);
+        const mat = appState.materials.find(m => m.id === matId);
+        logActivity("complete", `Menandai materi selesai: ${mat ? mat.title : "Materi"}`, mat ? mat.subject : "");
+        saveState(appState);
+        refreshAllViews();
+        showToast("Materi ditandai sebagai sudah dipelajari!", "success");
+      }
+    }
+
+    function toggleFavoriteMaterial(matId) {
+      const idx = appState.favoriteMaterialIds.indexOf(matId);
+      if (idx >= 0) {
+        appState.favoriteMaterialIds.splice(idx, 1);
+        showToast("Dihapus dari materi favorit.", "info");
+      } else {
+        appState.favoriteMaterialIds.push(matId);
+        showToast("Ditambahkan ke materi favorit!", "success");
+      }
+      saveState(appState);
+      renderMaterialsView();
+      renderNotesView();
+      renderDashboard();
+    }
+
+    function deleteMaterial(matId) {
+      const target = appState.materials.find(m => m.id === matId);
+      if (!target) return;
+      appState.materials = appState.materials.filter(m => m.id !== matId);
+      appState.completedMaterialIds = appState.completedMaterialIds.filter(id => id !== matId);
+      appState.favoriteMaterialIds = appState.favoriteMaterialIds.filter(id => id !== matId);
+      if (appState.activeMaterialId === matId) {
+        appState.activeMaterialId = appState.materials[0]?.id || null;
+      }
+      logActivity("delete", `Menghapus materi: ${target.title}`, target.subject);
+      saveState(appState);
+      refreshAllViews();
+      showToast(`Materi "${target.title}" dihapus.`, "info");
+    }
+
+    function renderMaterialsView() {
+      const filterSelect = byId("materialSubjectFilter");
+      const currentFilter = filterSelect?.value || "ALL";
+      const allSubjects = [...new Set([...appState.subjects, ...appState.materials.map(m => m.subject)])];
+
+      if (filterSelect) {
+        filterSelect.innerHTML = `<option value="ALL">Semua Mata Pelajaran</option>` +
+          allSubjects.map(s => `<option value="${escapeHtml(s)}" ${s === currentFilter ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+      }
+
+      setHtml("subjectSuggestions", allSubjects.map(s => `<option value="${escapeHtml(s)}"></option>`).join(""));
+
+      const filtered = currentFilter === "ALL"
+        ? appState.materials
+        : appState.materials.filter(m => m.subject === currentFilter);
+
+      const grid = byId("materialsCardsGrid");
+      if (grid) {
+        if (!filtered.length) {
+          grid.innerHTML = `<div class="sm:col-span-2 bg-white rounded-3xl p-6 border border-pastelBlue-200/80 text-xs text-slateInk-600">Belum ada materi pada filter ini.</div>`;
+        } else {
+          grid.innerHTML = filtered.map(mat => {
+            const isSelected = mat.id === appState.activeMaterialId;
+            const isFav = appState.favoriteMaterialIds.includes(mat.id);
+            return `
+              <div onclick="appState.activeMaterialId='${mat.id}'; saveState(appState); renderMaterialsView();" class="p-4 rounded-2xl border transition cursor-pointer ${
+                isSelected
+                  ? "bg-pastelBlue-100/70 border-pastelBlue-500 shadow-soft"
+                  : "bg-white border-pastelBlue-200/80 hover:border-pastelBlue-400 shadow-card"
+              }">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white text-pastelBlue-500 border border-pastelBlue-200">${escapeHtml(mat.subject)}</span>
+                  <button type="button" onclick="event.stopPropagation(); toggleFavoriteMaterial('${mat.id}')" class="text-sm ${isFav ? "text-amber-500" : "text-slate-300 hover:text-amber-400"} cursor-pointer" title="Favoritkan materi">
+                    ${isFav ? "★" : "☆"}
+                  </button>
+                </div>
+                <h3 class="font-display font-bold text-sm text-slateInk-900 line-clamp-1">${escapeHtml(mat.title)}</h3>
+                <p class="text-xs text-slateInk-500 mt-0.5">${escapeHtml(mat.chapter)}</p>
+                <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 text-[11px] text-slateInk-500">
+                  <span>${escapeHtml(mat.sourceType || "Materi")}</span>
+                  <button type="button" onclick="event.stopPropagation(); deleteMaterial('${mat.id}')" class="text-rose-500 hover:underline font-medium cursor-pointer">Hapus</button>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      const reader = byId("structuredMaterialReader");
+      if (!reader) return;
+      const activeMat = appState.materials.find(m => m.id === appState.activeMaterialId) || filtered[0] || null;
+
+      if (!activeMat) {
+        reader.innerHTML = `<div class="text-center py-8 space-y-2"><p class="font-display font-bold text-base text-slateInk-800">Tidak ada materi terpilih</p></div>`;
+        return;
+      }
+
+      const isCompleted = appState.completedMaterialIds.includes(activeMat.id);
+      const passages = Array.isArray(activeMat.passages) ? activeMat.passages : [];
+
+      const passagesHtml = passages.length ? `
+        <div class="space-y-3">
+          <h3 class="font-display font-bold text-xs uppercase tracking-wider text-pastelBlue-500">Teks Bacaan & Teks Cerita Lengkap</h3>
+          <div class="space-y-3">
+            ${passages.map(p => `
+              <div class="p-4 rounded-2xl bg-pastelBlue-50/80 border border-pastelBlue-200 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-display font-bold text-sm text-slateInk-900">${escapeHtml(p.title)}</span>
+                  <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-softPurple-100 text-softPurple-600">${escapeHtml(p.tag || "Bacaan")}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slateInk-700 leading-relaxed whitespace-pre-line">${escapeHtml(p.text)}</p>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      reader.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-pastelBlue-100 text-pastelBlue-500">${escapeHtml(activeMat.subject)}</span>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-softPurple-100 text-softPurple-600">${escapeHtml(activeMat.chapter)}</span>
+            </div>
+            <h2 class="font-display font-extrabold text-xl text-slateInk-900">${escapeHtml(activeMat.title)}</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="markMaterialCompleted('${activeMat.id}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+              isCompleted
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-pastelBlue-500 hover:bg-pastelBlue-400 text-white"
+            }">
+              ${isCompleted ? "✓ Sudah Dipelajari" : "Tandai Selesai"}
+            </button>
+            <button type="button" onclick="navigateTo('ai-tutor')" class="px-3.5 py-2 rounded-xl bg-softPurple-100 hover:bg-softPurple-200/80 text-softPurple-600 text-xs font-semibold transition cursor-pointer">
+              Tanya AI Tutor
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-4 text-sm leading-relaxed">
+          ${passagesHtml}
+
+          <div class="p-4 rounded-2xl bg-pastelBlue-50/70 border border-pastelBlue-200/80">
+            <h3 class="font-display font-bold text-xs uppercase tracking-wider text-pastelBlue-500 mb-1.5">1. Penjelasan Bahasa Sederhana</h3>
+            <p class="text-slateInk-700">${escapeHtml(activeMat.simpleExplanation)}</p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <h3 class="font-display font-bold text-xs uppercase tracking-wider text-slateInk-700 mb-1.5">2. Ringkasan Materi</h3>
+            <p class="text-slateInk-700">${escapeHtml(activeMat.summary)}</p>
+          </div>
+
+          <div>
+            <h3 class="font-display font-bold text-xs uppercase tracking-wider text-softPurple-600 mb-2">3. Poin-Poin Penting</h3>
+            <ul class="space-y-2">
+              ${(activeMat.keyPoints || []).map(pt => `
+                <li class="flex items-start gap-2.5 text-slateInk-700">
+                  <span class="w-2 h-2 rounded-full bg-softPurple-500 mt-2 shrink-0"></span>
+                  <span>${escapeHtml(pt)}</span>
+                </li>
+              `).join("")}
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-softPurple-50/80 border border-softPurple-200">
+            <h3 class="font-display font-bold text-xs uppercase tracking-wider text-softPurple-600 mb-1.5">4. Contoh Penerapan Sehari-Hari</h3>
+            <p class="text-slateInk-700">${escapeHtml(activeMat.realLifeExample)}</p>
+          </div>
+
+          <div>
+            <h3 class="font-display font-bold text-xs uppercase tracking-wider text-slateInk-700 mb-2">5. Istilah Penting & Artinya</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${(activeMat.keyTerms || []).map(kt => `
+                <div class="p-3 rounded-2xl border border-slate-200/80 bg-white">
+                  <p class="font-bold text-xs text-pastelBlue-500">${escapeHtml(kt.term)}</p>
+                  <p class="text-xs text-slateInk-600 mt-0.5">${escapeHtml(kt.meaning)}</p>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
+            <h3 class="font-display font-bold text-xs uppercase tracking-wider text-emerald-700 mb-1">6. Kesimpulan Bab</h3>
+            <p class="text-slateInk-700 font-medium">${escapeHtml(activeMat.conclusion)}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. AI TUTOR ENGINE
+    // =========================================================================
+    function renderAiTutorView() {
+      const sel = byId("aiTutorMaterialSelect");
+      if (!sel) return;
+      const currentVal = sel.value || appState.activeMaterialId || (appState.materials[0]?.id ?? "");
+
+      sel.innerHTML = appState.materials.map(m =>
+        `<option value="${m.id}" ${m.id === currentVal ? "selected" : ""}>${escapeHtml(m.title)}</option>`
+      ).join("");
+
+      const activeMat = appState.materials.find(m => m.id === sel.value) || appState.materials[0] || null;
+      setText("aiActiveContextBadge", activeMat ? `Konteks: ${activeMat.title}` : "Konteks: Umum");
+      renderAiChatMessages();
+    }
+
+    function handleAiContextChange() {
+      const sel = byId("aiTutorMaterialSelect");
+      const mat = appState.materials.find(m => m.id === sel?.value);
+      setText("aiActiveContextBadge", mat ? `Konteks: ${mat.title}` : "Konteks: Umum");
+    }
+
+    function renderAiChatMessages() {
+      const box = byId("aiChatMessages");
+      if (!box) return;
+      box.innerHTML = appState.aiMessages.map(msg => {
+        const isUser = msg.role === "user";
+        return `
+          <div class="flex ${isUser ? "justify-end" : "justify-start"}">
+            <div class="max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
+              isUser
+                ? "bg-gradient-to-r from-pastelBlue-500 to-softPurple-600 text-white shadow-2xs"
+                : "bg-white border border-pastelBlue-200/80 text-slateInk-800 shadow-2xs"
+            }">
+              ${formatRichText(msg.text)}
+            </div>
+          </div>
+        `;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function generateTutorResponse(promptText, mode = "qa") {
+      const selId = byId("aiTutorMaterialSelect")?.value;
+      const mat = appState.materials.find(m => m.id === selId) || appState.materials[0];
+      const title = mat ? mat.title : "materi pembelajaran";
+      const lower = (promptText || "").toLowerCase();
+
+      if (mode === "simple") {
+        return `**Penjelasan Lebih Sederhana (${title})**\n\n1. **Inti Utama:** ${mat ? mat.simpleExplanation : "Pahami gagasan pokok terlebih dahulu."}\n2. **Baca Teks Cerita:** Temukan tokoh, tempat, dan peristiwa utama pada paragraf.\n3. **Cek Tata Bahasa:** Perhatikan penanda waktu (*last month*, *since 2019*, *yet*) dan kata kerja bantu.`;
+      }
+
+      if (mode === "example") {
+        return `**Contoh & Analogi (${title})**\n\n• **Analogi:** Membaca teks cerita seperti menelusuri jejak petunjuk—setiap kalimat memberi petunjuk menuju jawaban.\n• **Contoh Nyata:** ${mat ? mat.realLifeExample : "Gunakan contoh kalimat sehari-hari."}\n• **Contoh Cerita:** Pada *The Clever Sparrow*, Pip memasukkan kerikil ke toples agar biji naik ke atas sehingga mudah dijangkau.`;
+      }
+
+      if (mode === "summary") {
+        const pts = mat && Array.isArray(mat.keyPoints)
+          ? mat.keyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n")
+          : "1. Pelajari inti bab.";
+        return `**Ringkasan Materi (${title})**\n\n${pts}\n\n**Kesimpulan:** ${mat ? mat.conclusion : "Ulangi latihan soal secara berkala."}`;
+      }
+
+      if (lower.includes("present") || lower.includes("past") || lower.includes("tense") || lower.includes("since") || lower.includes("yet")) {
+        return `**Penjelasan Tenses (${title}):**\n\n• **Simple Present Tense:** Fakta umum & kebiasaan (*is*, *gather*, *wear*).\n• **Simple Past Tense:** Kejadian lampau selesai (*visited*, *tricked*, *was discovered*).\n• **Present Perfect Tense:** (*have/has + V3*) untuk kaitan masa lalu–kini (*has lived since 2019*, *have already finished*).`;
+      }
+
+      if (lower.includes("passive")) {
+        return `**Penjelasan Passive Voice:**\n\nRumus dasar: **to be + Verb 3**.\n• Present: *are prepared*, *is spoken*\n• Past: *was discovered*\n• Present Perfect: *has been stolen*`;
+      }
+
+      if (lower.includes("hope") || lower.includes("wish")) {
+        return `**Perbedaan 'Hope' dan 'Wish':**\n\n• **Hope:** Harapan realistis/mungkin terjadi (*I hope he recovers quickly*).\n• **Wish:** Pengandaian yang bertentangan dengan fakta saat ini (*I wish I were a bird*).`;
+      }
+
+      const snippet = mat ? mat.summary : "materi yang tersedia";
+      return `**Jawaban AI Tutor (${title}):**\n\nBerdasarkan materi **${title}**, berikut poin yang menjawab *"${promptText}"*:\n\n${snippet}`;
+    }
+
+    function triggerAiQuickAction(mode) {
+      const labels = {
+        simple: "Jelaskan Lebih Sederhana",
+        example: "Berikan Contoh",
+        summary: "Buat Ringkasan"
+      };
+      const userLabel = labels[mode] || "Bantuan AI Tutor";
+      appState.aiMessages.push({ role: "user", text: userLabel });
+      appState.aiMessages.push({ role: "assistant", text: generateTutorResponse(userLabel, mode) });
+      logActivity("ai-tutor", `AI Tutor: ${userLabel}`, byId("aiActiveContextBadge")?.textContent || "");
+      saveState(appState);
+      renderAiChatMessages();
+    }
+
+    function focusAiQuestionInput() {
+      const input = byId("aiQuestionInput");
+      if (input) input.focus();
+      showToast("Silakan ketik pertanyaanmu di kolom bawah.", "info");
+    }
+
+    function askSampleQuestion(qText) {
+      const input = byId("aiQuestionInput");
+      const form = byId("aiChatForm");
+      if (input) input.value = qText;
+      if (form) form.dispatchEvent(new Event("submit"));
+    }
+
+    function handleAiChatSubmit(e) {
+      e.preventDefault();
+      const input = byId("aiQuestionInput");
+      const q = (input?.value || "").trim();
+      if (!q) return;
+
+      appState.aiMessages.push({ role: "user", text: q });
+      appState.aiMessages.push({ role: "assistant", text: generateTutorResponse(q, "qa") });
+      logActivity("ai-tutor", `Tanya AI Tutor: "${q.slice(0, 48)}${q.length > 48 ? "..." : ""}"`, "");
+      saveState(appState);
+      if (input) input.value = "";
+      renderAiChatMessages();
+    }
+
+    function clearAiChat() {
+      appState.aiMessages = [
+        {
+          role: "assistant",
+          text: "Riwayat chat telah dibersihkan. Silakan ajukan pertanyaan baru atau pilih aksi cepat AI Tutor!"
+        }
+      ];
+      saveState(appState);
+      renderAiChatMessages();
+    }
+
+    // =========================================================================
+    // 6. PRACTICE EXERCISES ENGINE (WITH STORY PASSAGES & SAFE FALLBACKS)
+    // =========================================================================
+    let practiceSession = null;
+    let practiceTimerInterval = null;
+
+    function populateMaterialSelects() {
+      const optionsHtml = appState.materials.length
+        ? appState.materials.map(m => `<option value="${m.id}">${escapeHtml(m.title)}</option>`).join("")
+        : `<option value="">Tidak ada materi</option>`;
+
+      ["practiceMaterialSelect", "flashcardMaterialSelect", "examMaterialSelect", "noteMaterialSelect", "adminQMaterialSelect"]
+        .forEach(id => {
+          const el = byId(id);
+          if (!el) return;
+          const prev = el.value;
+          el.innerHTML = optionsHtml;
+          if (prev && [...el.options].some(o => o.value === prev)) {
+            el.value = prev;
+          } else if (appState.activeMaterialId && [...el.options].some(o => o.value === appState.activeMaterialId)) {
+            el.value = appState.activeMaterialId;
+          }
+        });
+    }
+
+    function findPassageForQuestion(mat, q) {
+      if (!mat || !q || !q.passageId || !Array.isArray(mat.passages)) return null;
+      return mat.passages.find(p => p.id === q.passageId) || null;
+    }
+
+    function togglePassageCollapse(contentId, btnEl) {
+      const el = byId(contentId);
+      if (!el) return;
+      const isHidden = el.classList.toggle("hidden");
+      if (btnEl) {
+        btnEl.textContent = isHidden ? "Tampilkan Teks" : "Sembunyikan Teks";
+      }
+    }
+
+    function startPracticeSession() {
+      const matId = byId("practiceMaterialSelect")?.value;
+      const catVal = byId("practiceCategorySelect")?.value || "ALL";
+      const countVal = parseInt(byId("practiceCountSelect")?.value || "10", 10);
+      const diffVal = byId("practiceDifficultySelect")?.value || "Semua";
+      const timerMins = parseInt(byId("practiceTimerSelect")?.value || "10", 10);
+
+      const mat = appState.materials.find(m => m.id === matId) || appState.materials[0];
+      if (!mat || !Array.isArray(mat.questions) || !mat.questions.length) {
+        showToast("Belum ada soal pada materi terpilih.", "error");
+        return;
+      }
+
+      let pool = [...mat.questions];
+      if (catVal === "ORIGINAL_50") {
+        const orig = pool.filter(q => q.pack === "ORIGINAL_50" || !q.pack);
+        if (orig.length) pool = orig;
+      } else if (catVal === "STORY_PACK") {
+        const story = pool.filter(q => q.pack === "STORY_PACK" || !!q.passageId);
+        if (story.length) pool = story;
+      }
+
+      if (diffVal !== "Semua") {
+        const filteredDiff = pool.filter(q => q.diff === diffVal);
+        if (filteredDiff.length) pool = filteredDiff;
+      }
+
+      const selectedQuestions = pool.slice(0, Math.min(countVal, pool.length));
+
+      practiceSession = {
+        material: mat,
+        materialTitle: mat.title,
+        questions: selectedQuestions,
+        currentIndex: 0,
+        answers: {},
+        remainingSeconds: timerMins > 0 ? timerMins * 60 : null
+      };
+
+      byId("practiceSetupPanel")?.classList.add("hidden");
+      byId("practiceResultPanel")?.classList.add("hidden");
+      const runner = byId("practiceRunnerPanel");
+      if (runner) {
+        runner.classList.remove("hidden");
+        runner.classList.add("grid");
+      }
+
+      if (practiceTimerInterval) clearInterval(practiceTimerInterval);
+      updatePracticeTimerBadge();
+      if (practiceSession.remainingSeconds !== null) {
+        practiceTimerInterval = setInterval(() => {
+          if (!practiceSession) return;
+          practiceSession.remainingSeconds -= 1;
+          updatePracticeTimerBadge();
+          if (practiceSession.remainingSeconds <= 0) {
+            clearInterval(practiceTimerInterval);
+            showToast("Waktu latihan habis! Jawaban otomatis dinilai.", "info");
+            finishPracticeSession();
+          }
+        }, 1000);
+      }
+
+      renderPracticeQuestion();
+    }
+
+    function updatePracticeTimerBadge() {
+      const el = byId("practiceTimerDisplay");
+      if (!el) return;
+      if (!practiceSession || practiceSession.remainingSeconds === null) {
+        el.textContent = "Tanpa Timer";
+        return;
+      }
+      const sec = Math.max(0, practiceSession.remainingSeconds);
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      el.textContent = `${mm}:${ss}`;
+    }
+
+    function renderPracticeQuestion() {
+      if (!practiceSession || !Array.isArray(practiceSession.questions) || !practiceSession.questions.length) return;
+      const q = practiceSession.questions[practiceSession.currentIndex];
+      if (!q) return;
+
+      const idx = practiceSession.currentIndex;
+      const total = practiceSession.questions.length;
+
+      setText("practiceQBadge", `Soal ${idx + 1} dari ${total}`);
+      const typeMap = {
+        mcq: "Pilihan Ganda (A–E)",
+        tf: "Benar / Salah",
+        short: "Isian Singkat",
+        match: "Menjodohkan"
+      };
+      setText("practiceQTypeBadge", typeMap[q.type] || "Latihan");
+      setText("practiceQDiffBadge", q.diff || "Sedang");
+
+      // Passage box
+      const passageBox = byId("practicePassageBox");
+      const passageContent = byId("practicePassageContent");
+      const foundPassage = findPassageForQuestion(practiceSession.material, q);
+      if (passageBox && passageContent) {
+        if (foundPassage) {
+          passageBox.classList.remove("hidden");
+          passageContent.classList.remove("hidden");
+          setText("practicePassageTitle", `${foundPassage.tag || "Teks Bacaan"} — ${foundPassage.title}`);
+          setText("practicePassageContent", foundPassage.text);
+        } else {
+          passageBox.classList.add("hidden");
+        }
+      }
+
+      const currentAnswer = practiceSession.answers[q.id] || "";
+      const body = byId("practiceQuestionBody");
+      if (!body) return;
+
+      let inputHtml = `<p class="font-display font-bold text-base sm:text-lg text-slateInk-900 leading-snug">${escapeHtml(q.question)}</p>`;
+
+      if (q.type === "mcq" || q.type === "tf" || q.type === "match") {
+        inputHtml += `<div class="space-y-2.5">`;
+        (q.options || []).forEach(opt => {
+          const letter = q.type === "mcq" ? opt.trim().charAt(0).toUpperCase() : opt;
+          const isChecked = currentAnswer === letter || currentAnswer === opt;
+          inputHtml += `
+            <label class="flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${
+              isChecked
+                ? "bg-pastelBlue-100/70 border-pastelBlue-500 ring-2 ring-pastelBlue-200"
+                : "bg-white border-slate-200 hover:border-pastelBlue-300"
+            }">
+              <input type="radio" name="pracOpt_${q.id}" value="${escapeHtml(letter)}" ${isChecked ? "checked" : ""} onchange="recordPracticeAnswer('${q.id}', this.value)" class="mt-1 text-pastelBlue-500" />
+              <span class="text-xs sm:text-sm text-slateInk-800 leading-relaxed">${escapeHtml(opt)}</span>
+            </label>
+          `;
+        });
+        inputHtml += `</div>`;
+      } else {
+        inputHtml += `
+          <div>
+            <label class="block text-xs font-semibold text-slateInk-600 mb-1.5">Jawaban Isian Singkat:</label>
+            <input type="text" value="${escapeHtml(currentAnswer)}" oninput="recordPracticeAnswer('${q.id}', this.value)" placeholder="Ketik jawabanmu di sini..." class="w-full px-4 py-2.5 text-sm rounded-2xl border border-slate-300 focus:outline-none focus:border-pastelBlue-500" />
+          </div>
+        `;
+      }
+
+      body.innerHTML = inputHtml;
+      renderPracticeNumberGrid();
+    }
+
+    function recordPracticeAnswer(qId, val) {
+      if (!practiceSession) return;
+      practiceSession.answers[qId] = val;
+      renderPracticeNumberGrid();
+    }
+
+    function navigatePracticeQuestion(delta) {
+      if (!practiceSession) return;
+      const nextIdx = practiceSession.currentIndex + delta;
+      if (nextIdx >= 0 && nextIdx < practiceSession.questions.length) {
+        practiceSession.currentIndex = nextIdx;
+        renderPracticeQuestion();
+      }
+    }
+
+    function renderPracticeNumberGrid() {
+      if (!practiceSession) return;
+      const grid = byId("practiceNumberGrid");
+      if (!grid) return;
+      let unanswered = 0;
+
+      grid.innerHTML = practiceSession.questions.map((q, i) => {
+        const ans = (practiceSession.answers[q.id] || "").trim();
+        const isAnswered = ans.length > 0;
+        if (!isAnswered) unanswered += 1;
+        const isCurrent = i === practiceSession.currentIndex;
+
+        let cls = isAnswered
+          ? "bg-pastelBlue-500 text-white border-pastelBlue-500"
+          : "bg-rose-50 text-rose-700 border-rose-200";
+        if (isCurrent) {
+          cls += " ring-2 ring-softPurple-600";
+        }
+
+        return `
+          <button type="button" onclick="practiceSession.currentIndex=${i}; renderPracticeQuestion();" class="h-9 rounded-xl border text-xs font-bold transition cursor-pointer ${cls}">
+            ${i + 1}
+          </button>
+        `;
+      }).join("");
+
+      setText(
+        "practiceUnansweredSummary",
+        unanswered === 0 ? "Semua soal sudah terjawab!" : `${unanswered} soal belum dijawab.`
+      );
+    }
+
+    function isAnswerCorrect(question, userAnsRaw) {
+      const u = (userAnsRaw || "").trim().toLowerCase();
+      const k = (question?.answer || "").trim().toLowerCase();
+      if (!u || !k) return false;
+      if (k.includes("/")) {
+        return k.split("/").some(part => part.trim().toLowerCase() === u);
+      }
+      return u === k;
+    }
+
+    function finishPracticeSession() {
+      if (!practiceSession) return;
+      if (practiceTimerInterval) clearInterval(practiceTimerInterval);
+
+      let rightCount = 0;
+      const details = practiceSession.questions.map((q, idx) => {
+        const userAns = practiceSession.answers[q.id] || "(Tidak dijawab)";
+        const correct = isAnswerCorrect(q, userAns);
+        if (correct) rightCount += 1;
+        return { index: idx + 1, q, userAns, correct };
+      });
+
+      const total = practiceSession.questions.length;
+      const wrongCount = total - rightCount;
+      const score = total ? Math.round((rightCount / total) * 100) : 0;
+
+      appState.sessionScores.push({
+        id: "ses-" + Date.now(),
+        mode: "Latihan Soal",
+        title: practiceSession.materialTitle,
+        score,
+        right: rightCount,
+        wrong: wrongCount,
+        total,
+        date: new Date().toISOString()
+      });
+      logActivity("practice", `Menyelesaikan latihan (${score}%) – ${practiceSession.materialTitle}`, `${rightCount} benar, ${wrongCount} salah dari ${total} soal`);
+      saveState(appState);
+
+      const runner = byId("practiceRunnerPanel");
+      if (runner) {
+        runner.classList.add("hidden");
+        runner.classList.remove("grid");
+      }
+
+      const resPanel = byId("practiceResultPanel");
+      if (resPanel) {
+        resPanel.classList.remove("hidden");
+        resPanel.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-pastelBlue-500">Hasil & Pembahasan Latihan</span>
+              <h2 class="font-display font-extrabold text-2xl text-slateInk-900 mt-0.5">Nilai Kamu: ${score}/100</h2>
+              <p class="text-xs text-slateInk-600">${rightCount} Jawaban Benar • ${wrongCount} Jawaban Salah/Kosong</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="startPracticeSession()" class="px-4 py-2.5 rounded-xl bg-pastelBlue-500 hover:bg-pastelBlue-400 text-white text-xs font-semibold transition cursor-pointer">
+                Ulangi Latihan
+              </button>
+              <button type="button" onclick="resetPracticeToSetup()" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slateInk-700 text-xs font-semibold transition cursor-pointer">
+                Ubah Pengaturan
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-3.5">
+            ${details.map(d => `
+              <div class="p-4 rounded-2xl border ${d.correct ? "bg-emerald-50/40 border-emerald-200" : "bg-rose-50/40 border-rose-200"} space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold ${d.correct ? "text-emerald-700" : "text-rose-700"}">
+                    Soal ${d.index} • ${d.correct ? "✓ Benar" : "✕ Kurang Tepat"}
+                  </span>
+                  <span class="text-[11px] text-slateInk-500">${escapeHtml(d.q.topic || "")}</span>
+                </div>
+                <p class="text-sm font-semibold text-slateInk-900">${escapeHtml(d.q.question)}</p>
+                <p class="text-xs text-slateInk-700">Jawabanmu: <span class="font-semibold">${escapeHtml(d.userAns)}</span> • Kunci: <span class="font-bold text-pastelBlue-500">${escapeHtml(d.q.answer)}</span></p>
+                <p class="text-xs text-slateInk-600 bg-white/80 p-2.5 rounded-xl border border-slate-100">${escapeHtml(d.q.explanation)}</p>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+
+      renderDashboard();
+      renderProgressView();
+      showToast(`Latihan selesai! Nilai kamu: ${score}`, "success");
+    }
+
+    function resetPracticeToSetup() {
+      byId("practiceResultPanel")?.classList.add("hidden");
+      byId("practiceSetupPanel")?.classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 7. INTERACTIVE FLASHCARDS
+    // =========================================================================
+    let flashcardState = {
+      index: 0,
+      flipped: false,
+      onlyUnmastered: false
+    };
+
+    function toggleReviewUnmasteredOnly() {
+      flashcardState.onlyUnmastered = !flashcardState.onlyUnmastered;
+      flashcardState.index = 0;
+      flashcardState.flipped = false;
+      setText("flashcardReviewModeBtn", `Ulangi Belum Paham: ${flashcardState.onlyUnmastered ? "ON" : "OFF"}`);
+      loadFlashcardDeck();
+    }
+
+    function getActiveFlashcardList() {
+      const matId = byId("flashcardMaterialSelect")?.value;
+      const mat = appState.materials.find(m => m.id === matId) || appState.materials[0];
+      let cards = mat && Array.isArray(mat.flashcards) ? [...mat.flashcards] : [];
+      if (flashcardState.onlyUnmastered) {
+        const unmastered = cards.filter(c => appState.flashcardMastery[c.id] !== "known");
+        if (unmastered.length) cards = unmastered;
+      }
+      return cards;
+    }
+
+    function loadFlashcardDeck() {
+      flashcardState.flipped = false;
+      const cards = getActiveFlashcardList();
+      const stage = byId("flashcardStage");
+      if (!stage) return;
+
+      if (!cards.length) {
+        stage.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 border border-pastelBlue-200/80 text-center space-y-2">
+            <p class="font-display font-bold text-base text-slateInk-900">Semua kartu pada filter ini sudah dikuasai atau belum tersedia</p>
+            <p class="text-xs text-slateInk-500">Coba matikan mode "Ulangi Belum Paham" atau pilih materi lain.</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (flashcardState.index >= cards.length) {
+        flashcardState.index = 0;
+      }
+
+      const card = cards[flashcardState.index];
+      const status = appState.flashcardMastery[card.id];
+
+      stage.innerHTML = `
+        <div class="flex items-center justify-between text-xs font-semibold text-slateInk-600">
+          <span>Kartu ${flashcardState.index + 1} dari ${cards.length}</span>
+          <span class="px-2.5 py-1 rounded-full ${
+            status === "known"
+              ? "bg-emerald-100 text-emerald-700"
+              : status === "unknown"
+              ? "bg-amber-100 text-amber-700"
+              : "bg-pastelBlue-100 text-pastelBlue-500"
+          }">
+            ${status === "known" ? "Sudah Paham" : status === "unknown" ? "Perlu Diulang" : "Baru"}
+          </span>
+        </div>
+
+        <div class="perspective-1200 cursor-pointer" onclick="flipFlashcard()">
+          <div id="flashcardInnerEl" class="flashcard-inner ${flashcardState.flipped ? "is-flipped" : ""}">
+            <div class="flashcard-face absolute inset-0 bg-white rounded-3xl p-7 border border-pastelBlue-200 shadow-soft flex flex-col justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-pastelBlue-500">Pertanyaan (Klik untuk membalik)</span>
+              <p class="font-display font-bold text-lg sm:text-xl text-slateInk-900 text-center my-auto px-2">${escapeHtml(card.front)}</p>
+              <p class="text-xs text-slateInk-400 text-center">Tap / klik kartu untuk melihat jawaban</p>
+            </div>
+
+            <div class="flashcard-face flashcard-back absolute inset-0 bg-gradient-to-br from-pastelBlue-100/70 via-white to-softPurple-100/70 rounded-3xl p-7 border border-softPurple-200 shadow-soft flex flex-col justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-softPurple-600">Jawaban & Penjelasan</span>
+              <p class="text-sm sm:text-base text-slateInk-800 leading-relaxed text-center my-auto px-2">${escapeHtml(card.back)}</p>
+              <p class="text-xs text-slateInk-400 text-center">Klik lagi untuk kembali ke pertanyaan</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onclick="stepFlashcard(-1)" class="px-4 py-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slateInk-700 cursor-pointer">
+            ← Kartu Sebelumnya
+          </button>
+
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="rateFlashcard('${card.id}', 'unknown')" class="px-4 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition cursor-pointer">
+              Belum Paham
+            </button>
+            <button type="button" onclick="rateFlashcard('${card.id}', 'known')" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-2xs transition cursor-pointer">
+              Sudah Paham ✓
+            </button>
+          </div>
+
+          <button type="button" onclick="stepFlashcard(1)" class="px-4 py-2.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slateInk-700 cursor-pointer">
+            Kartu Berikutnya →
+          </button>
+        </div>
+      `;
+    }
+
+    function flipFlashcard() {
+      flashcardState.flipped = !flashcardState.flipped;
+      const inner = byId("flashcardInnerEl");
+      if (inner) inner.classList.toggle("is-flipped", flashcardState.flipped);
+    }
+
+    function stepFlashcard(delta) {
+      const cards = getActiveFlashcardList();
+      if (!cards.length) return;
+      flashcardState.index = (flashcardState.index + delta + cards.length) % cards.length;
+      flashcardState.flipped = false;
+      loadFlashcardDeck();
+    }
+
+    function rateFlashcard(cardId, rating) {
+      appState.flashcardMastery[cardId] = rating;
+      logActivity("flashcard", `Flashcard ditandai ${rating === "known" ? "Sudah Paham" : "Belum Paham"}`, cardId);
+      saveState(appState);
+      renderDashboard();
+      stepFlashcard(1);
+    }
+
+    // =========================================================================
+    // 8. QUIZ & EXAM SIMULATION ENGINE
+    // =========================================================================
+    let examSession = null;
+    let examTimerInterval = null;
+
+    function startExamSimulation() {
+      const matId = byId("examMaterialSelect")?.value;
+      const catVal = byId("examCategorySelect")?.value || "ALL";
+      const count = parseInt(byId("examCountSelect")?.value || "10", 10);
+      const mins = parseInt(byId("examDurationSelect")?.value || "10", 10);
+
+      const mat = appState.materials.find(m => m.id === matId) || appState.materials[0];
+      if (!mat || !Array.isArray(mat.questions) || !mat.questions.length) {
+        showToast("Tidak ada soal tersedia untuk simulasi ujian.", "error");
+        return;
+      }
+
+      let pool = [...mat.questions];
+      if (catVal === "ORIGINAL_50") {
+        const orig = pool.filter(q => q.pack === "ORIGINAL_50" || !q.pack);
+        if (orig.length) pool = orig;
+      } else if (catVal === "STORY_PACK") {
+        const story = pool.filter(q => q.pack === "STORY_PACK" || !!q.passageId);
+        if (story.length) pool = story;
+      }
+
+      const shuffled = pool.sort(() => Math.random() - 0.5).slice(0, Math.min(count, pool.length));
+
+      examSession = {
+        material: mat,
+        materialTitle: mat.title,
+        questions: shuffled,
+        index: 0,
+        answers: {},
+        secondsLeft: mins * 60
+      };
+
+      byId("examLobbyPanel")?.classList.add("hidden");
+      byId("examResultPanel")?.classList.add("hidden");
+      byId("examRunnerPanel")?.classList.remove("hidden");
+
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      renderExamCountdown();
+      examTimerInterval = setInterval(() => {
+        if (!examSession) return;
+        examSession.secondsLeft -= 1;
+        renderExamCountdown();
+        if (examSession.secondsLeft <= 0) {
+          clearInterval(examTimerInterval);
+          showToast("Waktu simulasi ujian habis! Jawaban otomatis dikumpulkan.", "info");
+          submitExamSimulation();
+        }
+      }, 1000);
+
+      renderExamQuestion();
+    }
+
+    function renderExamCountdown() {
+      if (!examSession) return;
+      const s = Math.max(0, examSession.secondsLeft);
+      const mm = String(Math.floor(s / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      setText("examCountdownBadge", `${mm}:${ss}`);
+    }
+
+    function renderExamQuestion() {
+      if (!examSession || !examSession.questions.length) return;
+      const q = examSession.questions[examSession.index];
+      if (!q) return;
+      const total = examSession.questions.length;
+      setText("examProgressText", `Soal ${examSession.index + 1} dari ${total} • ${q.topic || "Topik"}`);
+
+      const passageBox = byId("examPassageBox");
+      const passageContent = byId("examPassageContent");
+      const foundPassage = findPassageForQuestion(examSession.material, q);
+      if (passageBox && passageContent) {
+        if (foundPassage) {
+          passageBox.classList.remove("hidden");
+          passageContent.classList.remove("hidden");
+          setText("examPassageTitle", `${foundPassage.tag || "Teks Bacaan"} — ${foundPassage.title}`);
+          setText("examPassageContent", foundPassage.text);
+        } else {
+          passageBox.classList.add("hidden");
+        }
+      }
+
+      const val = examSession.answers[q.id] || "";
+      const container = byId("examQuestionContainer");
+      if (!container) return;
+
+      let html = `<p class="font-display font-bold text-base sm:text-lg text-slateInk-900">${escapeHtml(q.question)}</p>`;
+      if (Array.isArray(q.options) && q.options.length && q.type !== "short") {
+        html += `<div class="space-y-2.5">`;
+        q.options.forEach(opt => {
+          const code = q.type === "mcq" ? opt.trim().charAt(0).toUpperCase() : opt;
+          const active = val === code || val === opt;
+          html += `
+            <label class="flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer ${
+              active ? "bg-softPurple-100/70 border-softPurple-500" : "bg-white border-slate-200 hover:border-pastelBlue-300"
+            }">
+              <input type="radio" name="examQ_${q.id}" value="${escapeHtml(code)}" ${active ? "checked" : ""} onchange="saveExamAnswer('${q.id}', this.value)" class="mt-1" />
+              <span class="text-xs sm:text-sm text-slateInk-800">${escapeHtml(opt)}</span>
+            </label>
+          `;
+        });
+        html += `</div>`;
+      } else {
+        html += `
+          <input type="text" value="${escapeHtml(val)}" oninput="saveExamAnswer('${q.id}', this.value)" placeholder="Ketik jawaban singkat..." class="w-full px-4 py-2.5 text-sm rounded-2xl border border-slate-300 focus:outline-none focus:border-softPurple-500" />
+        `;
+      }
+      container.innerHTML = html;
+    }
+
+    function saveExamAnswer(qId, value) {
+      if (!examSession) return;
+      examSession.answers[qId] = value;
+      saveState(appState);
+    }
+
+    function navigateExamQuestion(delta) {
+      if (!examSession) return;
+      const next = examSession.index + delta;
+      if (next >= 0 && next < examSession.questions.length) {
+        examSession.index = next;
+        renderExamQuestion();
+      }
+    }
+
+    function submitExamSimulation() {
+      if (!examSession) return;
+      if (examTimerInterval) clearInterval(examTimerInterval);
+
+      const topicStats = {};
+      let right = 0;
+
+      const breakdown = examSession.questions.map((q, idx) => {
+        const userAns = examSession.answers[q.id] || "(Kosong)";
+        const ok = isAnswerCorrect(q, userAns);
+        if (ok) right += 1;
+
+        const t = q.topic || "Umum";
+        if (!topicStats[t]) topicStats[t] = { right: 0, total: 0 };
+        topicStats[t].total += 1;
+        if (ok) topicStats[t].right += 1;
+
+        return { idx: idx + 1, q, userAns, ok };
+      });
+
+      const total = examSession.questions.length;
+      const wrong = total - right;
+      const score = total ? Math.round((right / total) * 100) : 0;
+
+      appState.sessionScores.push({
+        id: "exam-" + Date.now(),
+        mode: "Simulasi Ujian",
+        title: examSession.materialTitle,
+        score,
+        right,
+        wrong,
+        total,
+        date: new Date().toISOString()
+      });
+      logActivity("exam", `Simulasi Ujian selesai (${score}%)`, `${right}/${total} benar pada ${examSession.materialTitle}`);
+      saveState(appState);
+
+      byId("examRunnerPanel")?.classList.add("hidden");
+      const res = byId("examResultPanel");
+      if (!res) return;
+      res.classList.remove("hidden");
+
+      const topicHtml = Object.entries(topicStats).map(([tName, st]) => {
+        const pct = Math.round((st.right / st.total) * 100);
+        const mastered = pct >= 70;
+        return `
+          <div class="p-3 rounded-2xl border ${mastered ? "bg-emerald-50/50 border-emerald-200" : "bg-amber-50/50 border-amber-200"} flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-slateInk-900">${escapeHtml(tName)}</p>
+              <p class="text-[11px] text-slateInk-600">${st.right}/${st.total} soal benar (${pct}%)</p>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${mastered ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}">
+              ${mastered ? "Dikuasai" : "Perlu Diulang"}
+            </span>
+          </div>
+        `;
+      }).join("");
+
+      res.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-softPurple-600">Laporan Hasil Simulasi Ujian</span>
+            <h2 class="font-display font-extrabold text-2xl text-slateInk-900">Skor Akhir: ${score}/100</h2>
+            <p class="text-xs text-slateInk-600">Benar: ${right} • Salah/Kosong: ${wrong}</p>
+          </div>
+          <button type="button" onclick="startExamSimulation()" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-softPurple-600 to-pastelBlue-500 text-white text-xs font-semibold shadow-soft cursor-pointer">
+            Ulangi Simulasi Ujian
+          </button>
+        </div>
+
+        <div>
+          <h3 class="font-display font-bold text-sm text-slateInk-900 mb-2.5">Analisis Materi Dikuasai & Perlu Diulang</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${topicHtml}</div>
+        </div>
+
+        <div class="space-y-3 pt-2">
+          <h3 class="font-display font-bold text-sm text-slateInk-900">Pembahasan Jawaban</h3>
+          ${breakdown.map(item => `
+            <div class="p-3.5 rounded-2xl border border-slate-200/80 space-y-1">
+              <p class="text-xs font-bold ${item.ok ? "text-emerald-700" : "text-rose-700"}">Soal ${item.idx} (${item.ok ? "Benar" : "Salah"})</p>
+              <p class="text-xs sm:text-sm font-semibold text-slateInk-900">${escapeHtml(item.q.question)}</p>
+              <p class="text-xs text-slateInk-600">Jawabanmu: <strong>${escapeHtml(item.userAns)}</strong> | Kunci: <strong class="text-pastelBlue-500">${escapeHtml(item.q.answer)}</strong></p>
+              <p class="text-xs text-slateInk-500">${escapeHtml(item.q.explanation)}</p>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      renderDashboard();
+      renderProgressView();
+      showToast(`Simulasi ujian selesai! Nilai: ${score}`, "success");
+    }
+
+    // =========================================================================
+    // 9. STUDY NOTES & FAVORITES
+    // =========================================================================
+    function renderNotesView() {
+      populateMaterialSelects();
+
+      const favBox = byId("favoriteMaterialsList");
+      if (favBox) {
+        const favMats = appState.materials.filter(m => appState.favoriteMaterialIds.includes(m.id));
+        favBox.innerHTML = favMats.length
+          ? favMats.map(m => `
+              <div class="p-3 rounded-2xl bg-amber-50/50 border border-amber-200/80 flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-bold text-slateInk-900">${escapeHtml(m.title)}</p>
+                  <p class="text-[11px] text-slateInk-500">${escapeHtml(m.subject)}</p>
+                </div>
+                <button type="button" onclick="openMaterialInReader('${m.id}')" class="text-xs font-semibold text-pastelBlue-500 hover:underline cursor-pointer">Buka</button>
+              </div>
+            `).join("")
+          : `<p class="text-xs text-slateInk-500">Belum ada materi favorit. Klik ikon bintang pada daftar materi.</p>`;
+      }
+
+      const notesContainer = byId("notesListContainer");
+      if (notesContainer) {
+        notesContainer.innerHTML = appState.notes.length
+          ? appState.notes.map(n => {
+              const mat = appState.materials.find(m => m.id === n.materialId);
+              return `
+                <div class="bg-white rounded-3xl p-5 border border-pastelBlue-200/80 shadow-card flex flex-col justify-between gap-4">
+                  <div>
+                    <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-pastelBlue-100 text-pastelBlue-500">
+                      ${escapeHtml(mat ? mat.title : "Catatan Umum")}
+                    </span>
+                    <h3 class="font-display font-bold text-base text-slateInk-900 mt-2">${escapeHtml(n.title)}</h3>
+                    <p class="text-xs sm:text-sm text-slateInk-600 mt-1.5 whitespace-pre-line leading-relaxed">${escapeHtml(n.content)}</p>
+                  </div>
+                  <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+                    <span class="text-[11px] text-slateInk-400">${formatTimeAgo(n.updatedAt)}</span>
+                    <div class="flex items-center gap-2">
+                      <button type="button" onclick="editNoteItem('${n.id}')" class="text-pastelBlue-500 font-semibold hover:underline cursor-pointer">Edit</button>
+                      <button type="button" onclick="deleteNoteItem('${n.id}')" class="text-rose-500 font-semibold hover:underline cursor-pointer">Hapus</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("")
+          : `<div class="md:col-span-2 bg-white rounded-3xl p-8 border border-pastelBlue-200/80 text-center text-xs text-slateInk-500">Belum ada catatan belajar.</div>`;
+      }
+    }
+
+    function handleNoteSubmit(e) {
+      e.preventDefault();
+      const editId = byId("editingNoteId")?.value || "";
+      const title = (byId("noteTitleInput")?.value || "").trim();
+      const materialId = byId("noteMaterialSelect")?.value || "";
+      const content = (byId("noteContentInput")?.value || "").trim();
+      if (!title || !content) return;
+
+      if (editId) {
+        const target = appState.notes.find(n => n.id === editId);
+        if (target) {
+          target.title = title;
+          target.materialId = materialId;
+          target.content = content;
+          target.updatedAt = new Date().toISOString();
+          logActivity("note", `Mengedit catatan: ${title}`, "");
+          showToast("Catatan diperbarui.", "success");
+        }
+      } else {
+        appState.notes.unshift({
+          id: "note-" + Date.now(),
+          title,
+          materialId,
+          content,
+          updatedAt: new Date().toISOString()
+        });
+        logActivity("note", `Membuat catatan baru: ${title}`, "");
+        showToast("Catatan berhasil disimpan!", "success");
+      }
+
+      saveState(appState);
+      resetNoteForm();
+      renderNotesView();
+      renderDashboard();
+    }
+
+    function editNoteItem(id) {
+      const target = appState.notes.find(n => n.id === id);
+      if (!target) return;
+      if (byId("editingNoteId")) byId("editingNoteId").value = target.id;
+      if (byId("noteTitleInput")) byId("noteTitleInput").value = target.title;
+      if (byId("noteMaterialSelect")) byId("noteMaterialSelect").value = target.materialId || "";
+      if (byId("noteContentInput")) byId("noteContentInput").value = target.content;
+      setText("noteFormTitle", "Edit Catatan");
+    }
+
+    function deleteNoteItem(id) {
+      appState.notes = appState.notes.filter(n => n.id !== id);
+      saveState(appState);
+      renderNotesView();
+      renderDashboard();
+      showToast("Catatan dihapus.", "info");
+    }
+
+    function resetNoteForm() {
+      if (byId("editingNoteId")) byId("editingNoteId").value = "";
+      if (byId("noteTitleInput")) byId("noteTitleInput").value = "";
+      if (byId("noteContentInput")) byId("noteContentInput").value = "";
+      setText("noteFormTitle", "Buat Catatan Baru");
+    }
+
+    // =========================================================================
+    // 10. PROGRESS ANALYTICS VIEW
+    // =========================================================================
+    function renderProgressView() {
+      const totalRight = appState.sessionScores.reduce((s, x) => s + (x.right || 0), 0);
+      const totalWrong = appState.sessionScores.reduce((s, x) => s + (x.wrong || 0), 0);
+      setText("progressRightWrongBadge", `${totalRight} Benar • ${totalWrong} Salah`);
+
+      const chartBox = byId("progressChartWrapper");
+      if (chartBox) {
+        if (!appState.sessionScores.length) {
+          chartBox.innerHTML = `<div class="p-8 rounded-2xl bg-pastelBlue-50/70 text-center text-xs text-slateInk-500">Belum ada nilai sesi latihan atau ujian. Selesaikan satu sesi latihan untuk melihat grafik perkembangan.</div>`;
+        } else {
+          const recent = appState.sessionScores.slice(-8);
+          const width = 520;
+          const height = 210;
+          const padX = 42;
+          const padY = 24;
+          const plotW = width - padX * 2;
+          const plotH = height - padY * 2;
+
+          const pts = recent.map((item, i) => {
+            const x = padX + (recent.length === 1 ? plotW / 2 : (i / (recent.length - 1)) * plotW);
+            const y = padY + plotH - ((item.score || 0) / 100) * plotH;
+            return { x, y, score: item.score || 0, label: `Sesi ${i + 1}` };
+          });
+
+          const polyline = pts.map(p => `${p.x},${p.y}`).join(" ");
+          const circles = pts.map(p => `
+            <circle cx="${p.x}" cy="${p.y}" r="5" fill="#7E22CE" stroke="#FFFFFF" stroke-width="2" />
+            <text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="10" font-weight="700" fill="#0F172A">${p.score}%</text>
+            <text x="${p.x}" y="${height - 6}" text-anchor="middle" font-size="10" fill="#64748B">${p.label}</text>
+          `).join("");
+
+          chartBox.innerHTML = `
+            <svg viewBox="0 0 ${width} ${height}" class="w-full h-auto">
+              <line x1="${padX}" y1="${padY}" x2="${padX}" y2="${height - padY}" stroke="#E2E8F0" />
+              <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="#E2E8F0" />
+              <polyline fill="none" stroke="#0284C7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polyline}" />
+              ${circles}
+            </svg>
+          `;
+        }
+      }
+
+      const completedMats = appState.materials.filter(m => appState.completedMaterialIds.includes(m.id));
+      const reviewMats = appState.materials.filter(m => !appState.completedMaterialIds.includes(m.id));
+
+      setHtml("completedMaterialsList", completedMats.length
+        ? completedMats.map(m => `<div class="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 font-semibold">${escapeHtml(m.title)}</div>`).join("")
+        : `<p class="text-slateInk-400">Belum ada materi yang ditandai selesai.</p>`);
+
+      setHtml("reviewMaterialsList", reviewMats.length
+        ? reviewMats.map(m => `<div class="p-2.5 rounded-xl bg-amber-50 text-amber-800 font-semibold">${escapeHtml(m.title)}</div>`).join("")
+        : `<p class="text-slateInk-400">Semua materi telah dipelajari.</p>`);
+
+      setHtml("fullActivityLog", appState.activities.map(a => `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs sm:text-sm font-semibold text-slateInk-900">${escapeHtml(a.title)}</p>
+            <p class="text-xs text-slateInk-500">${escapeHtml(a.detail || "")}</p>
+          </div>
+          <span class="text-[11px] text-slateInk-400 shrink-0">${formatTimeAgo(a.timestamp)}</span>
+        </div>
+      `).join(""));
+    }
+
+    // =========================================================================
+    // 11. ADMIN & MATERIAL MANAGEMENT VIEW
+    // =========================================================================
+    function renderAdminView() {
+      const isAdmin = !!(appState.currentUser && appState.currentUser.role === "admin");
+      byId("adminAccessDenied")?.classList.toggle("hidden", isAdmin);
+      byId("adminConsolePanel")?.classList.toggle("hidden", !isAdmin);
+      if (!isAdmin) return;
+
+      populateMaterialSelects();
+
+      setHtml("adminSubjectsList", appState.subjects.map(s =>
+        `<span class="px-2.5 py-1 rounded-xl bg-pastelBlue-100 text-pastelBlue-500 text-xs font-semibold">${escapeHtml(s)}</span>`
+      ).join(""));
+
+      const totalQ = appState.materials.reduce((acc, m) => acc + (m.questions?.length || 0), 0);
+      setText("adminTotalQuestionsBadge", `Total Bank Soal: ${totalQ} soal`);
+
+      setHtml("adminMaterialsTable", `
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 text-slateInk-500">
+              <th class="py-2.5 pr-3">Judul Materi</th>
+              <th class="py-2.5 px-3">Mata Pelajaran</th>
+              <th class="py-2.5 px-3">Soal</th>
+              <th class="py-2.5 px-3">Flashcard</th>
+              <th class="py-2.5 pl-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${appState.materials.map(m => `
+              <tr>
+                <td class="py-3 pr-3 font-semibold text-slateInk-900">${escapeHtml(m.title)}</td>
+                <td class="py-3 px-3 text-slateInk-600">${escapeHtml(m.subject)}</td>
+                <td class="py-3 px-3">${m.questions?.length || 0}</td>
+                <td class="py-3 px-3">${m.flashcards?.length || 0}</td>
+                <td class="py-3 pl-3 text-right">
+                  <button type="button" onclick="deleteMaterial('${m.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-semibold hover:bg-rose-100 cursor-pointer">Hapus</button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `);
+    }
+
+    function handleAdminAddSubject(e) {
+      e.preventDefault();
+      const input = byId("adminSubjectNameInput");
+      const name = (input?.value || "").trim();
+      if (!name) return;
+      if (!appState.subjects.includes(name)) {
+        appState.subjects.push(name);
+        logActivity("admin", `Menambahkan mata pelajaran: ${name}`, "");
+        saveState(appState);
+        showToast(`Mata pelajaran "${name}" ditambahkan.`, "success");
+      }
+      if (input) input.value = "";
+      renderAdminView();
+      renderMaterialsView();
+    }
+
+    function handleAdminAddQuestion(e) {
+      e.preventDefault();
+      const matId = byId("adminQMaterialSelect")?.value;
+      const type = byId("adminQTypeSelect")?.value || "mcq";
+      const diff = byId("adminQDiffSelect")?.value || "Sedang";
+      const question = (byId("adminQPromptInput")?.value || "").trim();
+      const rawOpts = (byId("adminQOptionsInput")?.value || "").trim();
+      const answer = (byId("adminQAnswerInput")?.value || "").trim();
+      const explanation = (byId("adminQExplanationInput")?.value || "").trim();
+
+      const mat = appState.materials.find(m => m.id === matId);
+      if (!mat || !question || !answer) return;
+
+      mat.questions.push({
+        id: "q-admin-" + Date.now(),
+        pack: "STORY_PACK",
+        type,
+        diff,
+        topic: mat.chapter,
+        question,
+        options: type === "tf"
+          ? ["Benar", "Salah"]
+          : type === "mcq"
+          ? rawOpts.split(",").map(s => s.trim()).filter(Boolean)
+          : undefined,
+        answer,
+        explanation: explanation || "Pembahasan ditambahkan oleh admin."
+      });
+
+      logActivity("admin", `Menambah soal baru ke "${mat.title}"`, `Tipe: ${type}, Kesulitan: ${diff}`);
+      saveState(appState);
+      e.target.reset();
+      renderAdminView();
+      showToast("Soal baru berhasil ditambahkan ke bank soal!", "success");
+    }
+
+    // =========================================================================
+    // 12. UTILITIES & INITIALIZATION
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatRichText(text) {
+      return escapeHtml(text)
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\n/g, "<br>");
+    }
+
+    function formatTimeAgo(isoStr) {
+      try {
+        const diffSec = Math.max(1, Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000));
+        if (diffSec < 60) return "Baru saja";
+        const mins = Math.floor(diffSec / 60);
+        if (mins < 60) return `${mins} mnt lalu`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `${hrs} jam lalu`;
+        const days = Math.floor(hrs / 24);
+        return `${days} hr lalu`;
+      } catch {
+        return "";
+      }
+    }
+
+    function refreshAllViews() {
+      try {
+        populateMaterialSelects();
+        renderDashboard();
+        renderMaterialsView();
+        renderAiTutorView();
+        loadFlashcardDeck();
+        renderNotesView();
+        renderProgressView();
+        renderAdminView();
+      } catch (err) {
+        console.error("refreshAllViews error:", err);
+        showRuntimeError("Gagal merender tampilan secara penuh. Klik Pulihkan.");
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderNavigation();
+      renderUserBadge();
+      refreshAllViews();
+    });
+  </script>
+</body>
+</html>
